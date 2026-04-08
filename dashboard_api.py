@@ -73,6 +73,7 @@ import simulation_lab as sim_lab
 import prediction_optimizer as pred_optimizer
 from market_allowlist import get_allowed_market_ids, get_blocked_market_ids
 from hub_routes import router as hub_router
+from simulation_simple import router as simulation_smart_router
 import local_ai_server
 
 logger = logging.getLogger(__name__)
@@ -136,6 +137,7 @@ async def _resolve_previsao_keys(
 app = FastAPI(title="Previsao.io Bot Dashboard", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(hub_router)
+app.include_router(simulation_smart_router)
 
 _static_dir = os.path.join(_ROOT, "static")
 if os.path.isdir(_static_dir):

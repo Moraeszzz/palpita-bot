@@ -316,6 +316,11 @@ async def hub_listar_resultados_palpita(tipo: Optional[str] = None, limite: int 
         raise HTTPException(400, detail="tipo inválido (use rua, bitcoin, rodovia ou omita)")
     lim = max(1, min(int(limite), 300))
     rows = await db.listar_palpita_resultados(tipo_evento=tipo, limite=lim)
+    # /dados deve exibir histórico oficial (RESOLVED), sem ruído de snapshots OPEN.
+    rows = [
+        r for r in rows
+        if int(r.get("resultado_selection_id") or 0) > 0
+    ]
     payload: dict[str, Any] = {"itens": rows, "total": len(rows)}
     if tipo in (None, "rua"):
         payload["estatisticas_analise_rua"] = await db.estatisticas_acertos_analise_rua()

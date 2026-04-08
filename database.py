@@ -2769,7 +2769,25 @@ def _normalizar_linha_hub_palpita(row: dict) -> dict:
         if v is None or (isinstance(v, str) and not str(v).strip()):
             out[k] = "—"
     rl = out.get("resultado_label")
-    if rl is None or (isinstance(rl, str) and not str(rl).strip()):
+    rid = int(out.get("resultado_selection_id") or 0)
+    md_id = int(out.get("opcao_mais_de_id") or 0)
+    at_id = int(out.get("opcao_ate_id") or 0)
+    md_lbl = str(out.get("opcao_mais_de_label") or "").strip()
+    at_lbl = str(out.get("opcao_ate_label") or "").strip()
+    rl_txt = str(rl or "").strip()
+    rl_invalido = (
+        not rl_txt
+        or rl_txt == "—"
+        or rl_txt == "�"
+    )
+    if rl_invalido and rid > 0:
+        if md_id > 0 and rid == md_id and md_lbl and md_lbl != "—":
+            out["resultado_label"] = md_lbl
+        elif at_id > 0 and rid == at_id and at_lbl and at_lbl != "—":
+            out["resultado_label"] = at_lbl
+        else:
+            out["resultado_label"] = "—"
+    elif rl_invalido:
         out["resultado_label"] = "—"
     return out
 

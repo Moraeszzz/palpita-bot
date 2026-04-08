@@ -473,50 +473,113 @@ textarea{min-height:120px;resize:vertical}
 </div>
 
 <div id="view-simulacao" class="hub-view hub-view-hidden" aria-labelledby="tab-main-simulacao">
-  <div class="hub-config-wrap">
-    <h2>Simulação — laboratório offline</h2>
+  <div class="hub-config-wrap" style="max-width:min(1200px,100%)">
+    <h2>Simulação Inteligente</h2>
     <p class="hub-config-lead">
-      <strong>Seguro:</strong> não muda produção, não altera <code>.env</code> e não grava nada.
-      <strong>O que faz:</strong> testa parâmetros já existentes no <code>config.py</code>/<code>.env</code> com dados passados.
-      <strong>O que você vê:</strong> taxa atual, melhor teste e sugestão prática.
+      Sistema de aprendizado automático que analisa padrões por <strong>dia da semana</strong>, <strong>faixa horária</strong> e <strong>local</strong>.
+      O motor ajusta pesos dinamicamente baseado em acertos e erros reais.
     </p>
+
+    <!-- Resumo Rápido -->
+    <div id="sim-resumo-box" style="margin-bottom:20px;padding:16px;border-radius:10px;background:var(--surface);border:1px solid var(--border)">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+        <span style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:700">Resumo de Performance</span>
+        <button type="button" class="db-btn-ai" id="btn-atualizar-resumo" style="padding:6px 12px;font-size:11px">Atualizar</button>
+      </div>
+      <div id="sim-resumo-content" style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+        <div class="db-loading">Carregando resumo...</div>
+      </div>
+    </div>
+
+    <!-- Controles -->
     <div class="row" style="margin-bottom:14px;align-items:flex-end;flex-wrap:wrap;gap:12px">
-      <label class="db-field" style="flex:0 0 auto;min-width:200px">
-        <span class="db-field-label">Mercado a simular</span>
-        <select class="db-input" id="sim-mercado-lab" style="max-width:220px" aria-label="Mercado do laboratório offline">
-          <option value="">Todos (Rua, Rodovia e Bitcoin)</option>
+      <label class="db-field" style="flex:0 0 auto;min-width:180px">
+        <span class="db-field-label">Tipo de evento</span>
+        <select class="db-input" id="sim-smart-tipo" style="max-width:200px">
+          <option value="">Todos</option>
           <option value="rua">Rua</option>
           <option value="rodovia">Rodovia</option>
           <option value="bitcoin">Bitcoin</option>
         </select>
       </label>
-      <label class="db-field" style="flex:0 0 auto;min-width:200px">
-        <span class="db-field-label">Máx. linhas no histórico resolvido</span>
-        <input type="number" class="db-input" id="sim-limite-tipo" min="50" max="800" value="350" style="max-width:120px">
+      <label class="db-field" style="flex:0 0 auto;min-width:140px">
+        <span class="db-field-label">Limite de eventos</span>
+        <input type="number" class="db-input" id="sim-smart-limite" min="50" max="1000" value="1000" style="max-width:100px">
       </label>
-      <label class="db-field" style="flex:0 0 auto;min-width:180px">
+      <label class="db-field" style="flex:0 0 auto;min-width:160px">
         <span class="db-field-label">Data inicial</span>
-        <input type="datetime-local" class="db-input" id="sim-data-inicio" style="max-width:220px">
+        <input type="date" class="db-input" id="sim-smart-data-ini" style="max-width:160px">
       </label>
-      <label class="db-field" style="flex:0 0 auto;min-width:180px">
+      <label class="db-field" style="flex:0 0 auto;min-width:160px">
         <span class="db-field-label">Data final</span>
-        <input type="datetime-local" class="db-input" id="sim-data-fim" style="max-width:220px">
+        <input type="date" class="db-input" id="sim-smart-data-fim" style="max-width:160px">
       </label>
-      <label class="db-field" style="flex:0 0 auto;min-width:150px">
-        <span class="db-field-label">Modo de execução</span>
-        <label style="display:flex;gap:8px;align-items:center;color:var(--text);font-size:13px">
-          <input type="checkbox" id="sim-modo-rapido" checked>
-          Modo rápido
-        </label>
-      </label>
-      <label class="db-field" style="flex:0 0 auto;min-width:150px">
-        <span class="db-field-label">Mín. entradas no ranking</span>
-        <input type="number" class="db-input" id="sim-min-entradas" min="1" max="500" value="8" style="max-width:110px">
-      </label>
-      <button type="button" class="btn-consistencia" id="btn-simulacao-lab">Executar laboratório</button>
+      <button type="button" class="btn-consistencia" id="btn-sim-smart-executar">Executar Análise</button>
     </div>
-    <div id="sim-aprendizagem-status" class="consistencia-status" aria-live="polite"></div>
-    <div id="sim-aprendizagem-out" class="consistencia-out">Clique em «Executar laboratório». Pode levar alguns segundos.</div>
+
+    <div id="sim-smart-status" class="consistencia-status" aria-live="polite"></div>
+
+    <!-- Resultado da Simulação -->
+    <div id="sim-smart-resultado" style="display:none">
+      <!-- Taxa de Acerto Geral -->
+      <div id="sim-taxa-geral" style="margin:20px 0;padding:18px;border-radius:10px;background:var(--card);border:1px solid var(--border)">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:700;margin-bottom:10px">Taxa de Acerto Geral</div>
+        <div id="sim-taxa-valor" style="font-family:'IBM Plex Mono',monospace;font-size:32px;font-weight:700;color:var(--ok)">--</div>
+        <div id="sim-taxa-detalhe" style="font-size:12px;color:var(--muted);margin-top:6px"></div>
+      </div>
+
+      <!-- Por Tipo -->
+      <div id="sim-por-tipo" style="display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-bottom:20px"></div>
+
+      <!-- Análise por Dimensões -->
+      <div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));margin-bottom:20px">
+        <!-- Por Dia da Semana -->
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:700;margin-bottom:12px">Por Dia da Semana</div>
+          <div id="sim-por-dia" style="font-size:12px"></div>
+        </div>
+
+        <!-- Por Faixa Horária -->
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:700;margin-bottom:12px">Por Faixa Horária</div>
+          <div id="sim-por-hora" style="font-size:12px"></div>
+        </div>
+      </div>
+
+      <!-- Padrões Detectados -->
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:20px">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:700;margin-bottom:12px">Padrões Detectados</div>
+        <div id="sim-padroes" style="font-size:12px;line-height:1.6"></div>
+      </div>
+
+      <!-- Recomendações -->
+      <div style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.25);border-radius:10px;padding:16px">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);font-weight:700;margin-bottom:12px">💡 Recomendações do Sistema</div>
+        <div id="sim-recomendacoes" style="font-size:13px;color:var(--text);line-height:1.6"></div>
+      </div>
+    </div>
+
+    <!-- Estatísticas de Aprendizado -->
+    <details style="margin-top:20px;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden">
+      <summary style="padding:14px 16px;cursor:pointer;font-size:12px;font-weight:600;color:var(--text);user-select:none">
+        🧠 Estatísticas do Motor de Aprendizado
+      </summary>
+      <div style="padding:0 16px 16px">
+        <div id="sim-aprendizado-stats" style="font-size:12px;color:var(--muted);margin-top:10px">
+          Clique em "Atualizar" para carregar estatísticas do motor de aprendizado.
+        </div>
+        <div class="row" style="margin-top:10px;gap:8px;align-items:flex-end">
+          <button type="button" class="db-btn-ai" id="btn-sim-aprendizado" style="padding:6px 12px;font-size:11px">Carregar Estatísticas</button>
+          <button type="button" class="db-btn-ai" id="btn-sim-sugestao-ajuste" style="padding:6px 12px;font-size:11px">Gerar Sugestão de Ajuste</button>
+          <button type="button" class="db-btn-ai" id="btn-sim-aplicar-ajuste" style="padding:6px 12px;font-size:11px">AJUSTAR</button>
+          <label class="db-field" style="margin:0;min-width:120px">
+            <span class="db-field-label">Min. amostras</span>
+            <input type="number" class="db-input" id="sim-ajuste-min-amostras" min="1" max="200" value="100" style="max-width:90px">
+          </label>
+        </div>
+        <div id="sim-ajuste-sugestao" style="font-size:12px;color:var(--muted);margin-top:10px"></div>
+      </div>
+    </details>
   </div>
 </div>
 
@@ -2779,6 +2842,371 @@ textarea{min-height:120px;resize:vertical}
     }
   }
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // SIMULAÇÃO INTELIGENTE
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  async function carregarResumoSimulacao() {
+    var content = document.getElementById('sim-resumo-content');
+    if (!content) return;
+    try {
+      var r = await fetchWithTimeout('/api/simulacao-smart/resumo', 15000);
+      var j = await r.json();
+      if (!j.ok) {
+        content.innerHTML = '<span style="color:var(--neg)">' + escapeHtml(j.erro || 'Erro ao carregar') + '</span>';
+        return;
+      }
+      var html = '';
+      var tipos = ['rua', 'rodovia', 'bitcoin'];
+      tipos.forEach(function (tipo) {
+        var d = j.por_tipo && j.por_tipo[tipo];
+        if (!d) return;
+        var taxa = d.taxa_acerto || '0%';
+        var total = d.total_eventos || 0;
+        var color = parseFloat(taxa) >= 55 ? 'var(--ok)' : parseFloat(taxa) >= 45 ? 'var(--warn)' : 'var(--neg)';
+        html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px">';
+        html += '<div style="font-size:10px;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:6px">' + tipo.toUpperCase() + '</div>';
+        html += '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:22px;font-weight:700;color:' + color + '">' + escapeHtml(taxa) + '</div>';
+        html += '<div style="font-size:11px;color:var(--muted);margin-top:4px">' + total + ' eventos analisados</div>';
+        html += '</div>';
+      });
+      content.innerHTML = html || '<span style="color:var(--muted)">Sem dados disponíveis</span>';
+    } catch (e) {
+      content.innerHTML = '<span style="color:var(--neg)">Erro: ' + escapeHtml(String(e)) + '</span>';
+    }
+  }
+
+  async function executarSimulacaoSmart() {
+    var status = document.getElementById('sim-smart-status');
+    var resultado = document.getElementById('sim-smart-resultado');
+    var btn = document.getElementById('btn-sim-smart-executar');
+    var tipoEl = document.getElementById('sim-smart-tipo');
+    var limiteEl = document.getElementById('sim-smart-limite');
+    var dataIniEl = document.getElementById('sim-smart-data-ini');
+    var dataFimEl = document.getElementById('sim-smart-data-fim');
+
+    var tipo = tipoEl ? tipoEl.value : '';
+    var limite = limiteEl ? parseInt(limiteEl.value, 10) || 300 : 300;
+    var dataIni = dataIniEl ? dataIniEl.value : '';
+    var dataFim = dataFimEl ? dataFimEl.value : '';
+
+    if (status) status.textContent = 'Executando análise...';
+    if (btn) btn.disabled = true;
+    if (resultado) resultado.style.display = 'none';
+
+    try {
+      var url = '/api/simulacao-smart/executar?limite=' + limite;
+      if (tipo) url += '&tipo=' + encodeURIComponent(tipo);
+      if (dataIni) url += '&data_inicio=' + encodeURIComponent(dataIni);
+      if (dataFim) url += '&data_fim=' + encodeURIComponent(dataFim);
+
+      var r = await fetchWithTimeout(url, 30000, { method: 'POST' });
+      var j = await r.json();
+
+      if (status) status.textContent = 'Concluído — ' + new Date().toLocaleString('pt-BR');
+      renderResultadoSimulacao(j);
+      if (resultado) resultado.style.display = 'block';
+    } catch (e) {
+      if (status) status.textContent = 'Erro: ' + String(e);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function renderResultadoSimulacao(j) {
+    // Taxa geral
+    var taxaValor = document.getElementById('sim-taxa-valor');
+    var taxaDetalhe = document.getElementById('sim-taxa-detalhe');
+    if (j.resumo_geral) {
+      var rg = j.resumo_geral;
+      var taxa = rg.taxa_acerto || '0%';
+      var color = parseFloat(taxa) >= 55 ? 'var(--ok)' : parseFloat(taxa) >= 45 ? 'var(--warn)' : 'var(--neg)';
+      if (taxaValor) {
+        taxaValor.textContent = taxa;
+        taxaValor.style.color = color;
+      }
+      if (taxaDetalhe) {
+        taxaDetalhe.textContent = rg.acertos + ' acertos de ' + rg.total_eventos + ' eventos analisados';
+      }
+    }
+
+    // Por tipo
+    var porTipoEl = document.getElementById('sim-por-tipo');
+    if (porTipoEl && j.por_tipo) {
+      var html = '';
+      Object.keys(j.por_tipo).forEach(function (tipo) {
+        var d = j.por_tipo[tipo];
+        if (!d.ok && d.ok !== undefined) {
+          html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px">';
+          html += '<div style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:6px">' + tipo.toUpperCase() + '</div>';
+          html += '<div style="color:var(--neg);font-size:12px">' + escapeHtml(d.erro || 'Dados insuficientes') + '</div>';
+          html += '</div>';
+          return;
+        }
+        var taxa = d.taxa_acerto || '0%';
+        var color = parseFloat(taxa) >= 55 ? 'var(--ok)' : parseFloat(taxa) >= 45 ? 'var(--warn)' : 'var(--neg)';
+        html += '<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px">';
+        html += '<div style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:8px">' + tipo.toUpperCase() + '</div>';
+        html += '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:24px;font-weight:700;color:' + color + ';margin-bottom:8px">' + escapeHtml(taxa) + '</div>';
+        html += '<div style="font-size:11px;color:var(--muted)">' + (d.eventos_analisados || 0) + ' eventos</div>';
+        if (d.acertos !== undefined) {
+          html += '<div style="font-size:11px;color:var(--muted)">' + d.acertos + ' acertos</div>';
+        }
+        html += '</div>';
+      });
+      porTipoEl.innerHTML = html;
+    }
+
+    // Por dia da semana
+    var porDiaEl = document.getElementById('sim-por-dia');
+    if (porDiaEl) {
+      var htmlDia = '';
+      var tiposComDia = j.por_tipo ? Object.keys(j.por_tipo) : [];
+      tiposComDia.forEach(function (tipo) {
+        var d = j.por_tipo[tipo];
+        if (!d.por_dia_semana) return;
+        htmlDia += '<div style="margin-bottom:10px"><strong style="color:var(--text);font-size:11px">' + tipo.toUpperCase() + '</strong></div>';
+        Object.keys(d.por_dia_semana).forEach(function (dia) {
+          var stats = d.por_dia_semana[dia];
+          var taxa = stats.taxa_acerto || '0%';
+          var color = parseFloat(taxa) >= 55 ? 'var(--ok)' : parseFloat(taxa) >= 45 ? '#94a3b8' : 'var(--neg)';
+          htmlDia += '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border)">';
+          htmlDia += '<span style="color:var(--muted)">' + escapeHtml(dia) + '</span>';
+          htmlDia += '<span style="color:' + color + ';font-family:\'IBM Plex Mono\',monospace">' + escapeHtml(taxa) + ' <span style="color:var(--muted);font-size:10px">(' + stats.eventos + ')</span></span>';
+          htmlDia += '</div>';
+        });
+      });
+      porDiaEl.innerHTML = htmlDia || '<span style="color:var(--muted)">Sem dados</span>';
+    }
+
+    // Por faixa horária
+    var porHoraEl = document.getElementById('sim-por-hora');
+    if (porHoraEl) {
+      var htmlHora = '';
+      var tiposComHora = j.por_tipo ? Object.keys(j.por_tipo) : [];
+      tiposComHora.forEach(function (tipo) {
+        var d = j.por_tipo[tipo];
+        if (!d.por_faixa_horaria) return;
+        htmlHora += '<div style="margin-bottom:10px"><strong style="color:var(--text);font-size:11px">' + tipo.toUpperCase() + '</strong></div>';
+        Object.keys(d.por_faixa_horaria).forEach(function (faixa) {
+          var stats = d.por_faixa_horaria[faixa];
+          var taxa = stats.taxa_acerto || '0%';
+          var color = parseFloat(taxa) >= 55 ? 'var(--ok)' : parseFloat(taxa) >= 45 ? '#94a3b8' : 'var(--neg)';
+          htmlHora += '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border)">';
+          htmlHora += '<span style="color:var(--muted)">' + escapeHtml(faixa) + '</span>';
+          htmlHora += '<span style="color:' + color + ';font-family:\'IBM Plex Mono\',monospace">' + escapeHtml(taxa) + ' <span style="color:var(--muted);font-size:10px">(' + stats.eventos + ')</span></span>';
+          htmlHora += '</div>';
+        });
+      });
+      porHoraEl.innerHTML = htmlHora || '<span style="color:var(--muted)">Sem dados</span>';
+    }
+
+    // Padrões detectados
+    var padroesEl = document.getElementById('sim-padroes');
+    if (padroesEl) {
+      var htmlPad = '';
+      var tiposComPad = j.por_tipo ? Object.keys(j.por_tipo) : [];
+      tiposComPad.forEach(function (tipo) {
+        var d = j.por_tipo[tipo];
+        if (!d.padroes_detectados || !d.padroes_detectados.length) return;
+        htmlPad += '<div style="margin-bottom:12px"><strong style="color:var(--text)">' + tipo.toUpperCase() + ':</strong></div>';
+        htmlPad += '<ul style="margin:0 0 0 16px;padding:0">';
+        d.padroes_detectados.forEach(function (p) {
+          var icon = p.tipo === 'streak' ? '🔥' : p.tipo === 'alternancia' ? '🔄' : p.tipo === 'distribuicao' ? '📊' : '📌';
+          htmlPad += '<li style="margin-bottom:6px;color:var(--text)">' + icon + ' ' + escapeHtml(p.descricao || JSON.stringify(p)) + '</li>';
+        });
+        htmlPad += '</ul>';
+      });
+      padroesEl.innerHTML = htmlPad || '<span style="color:var(--muted)">Nenhum padrão significativo detectado</span>';
+    }
+
+    // Recomendações
+    var recEl = document.getElementById('sim-recomendacoes');
+    if (recEl) {
+      var htmlRec = '';
+      var tiposComRec = j.por_tipo ? Object.keys(j.por_tipo) : [];
+      tiposComRec.forEach(function (tipo) {
+        var d = j.por_tipo[tipo];
+        if (!d.recomendacoes || !d.recomendacoes.length) return;
+        htmlRec += '<div style="margin-bottom:10px"><strong style="color:var(--accent)">' + tipo.toUpperCase() + ':</strong></div>';
+        htmlRec += '<ul style="margin:0 0 10px 16px;padding:0">';
+        d.recomendacoes.forEach(function (r) {
+          htmlRec += '<li style="margin-bottom:4px">' + escapeHtml(r) + '</li>';
+        });
+        htmlRec += '</ul>';
+      });
+      recEl.innerHTML = htmlRec || '<span style="color:var(--muted)">Execute uma análise para ver recomendações</span>';
+    }
+  }
+
+  async function carregarEstatisticasAprendizado() {
+    var statsEl = document.getElementById('sim-aprendizado-stats');
+    var tipoEl = document.getElementById('sim-smart-tipo');
+    var tipo = tipoEl ? (tipoEl.value || 'rua') : 'rua';
+
+    if (statsEl) statsEl.innerHTML = '<span style="color:var(--muted)">Carregando...</span>';
+
+    try {
+      var url = '/api/simulacao-smart/estatisticas-aprendizado?tipo=' + encodeURIComponent(tipo);
+      var r = await fetchWithTimeout(url, 10000);
+      if (!r.ok) {
+        throw new Error('HTTP ' + r.status);
+      }
+      var j = await r.json();
+
+      var html = '<div style="margin-top:8px">';
+      if (j.total_previsoes !== undefined) {
+        html += '<div style="margin-bottom:6px"><span style="color:var(--muted)">Total de previsões:</span> <strong>' + j.total_previsoes + '</strong></div>';
+      }
+      if (j.taxa_acerto !== undefined) {
+        var taxa = j.taxa_acerto;
+        var color = parseFloat(taxa) >= 55 ? 'var(--ok)' : parseFloat(taxa) >= 45 ? 'var(--warn)' : 'var(--neg)';
+        html += '<div style="margin-bottom:6px"><span style="color:var(--muted)">Taxa de acerto:</span> <strong style="color:' + color + '">' + taxa + '</strong></div>';
+      }
+      if (j.confianca_media !== undefined) {
+        html += '<div style="margin-bottom:6px"><span style="color:var(--muted)">Confiança média:</span> <strong>' + j.confianca_media + '</strong></div>';
+      }
+      if (j.ultimas_previsoes) {
+        html += '<div style="margin-top:10px;font-size:11px;color:var(--muted)">Últimas previsões: ' + j.ultimas_previsoes + '</div>';
+      }
+
+      // Fallback robusto: alguns motores devolvem chaves diferentes (ex.: historico_tamanho, sessao_atual, pesos).
+      var sessao = (j && typeof j === 'object') ? (j.sessao_atual || null) : null;
+      if (sessao && typeof sessao === 'object') {
+        if (sessao.sinais_gerados !== undefined) {
+          html += '<div style="margin-bottom:6px"><span style="color:var(--muted)">Sinais gerados (sessão):</span> <strong>' + sessao.sinais_gerados + '</strong></div>';
+        }
+        if (sessao.sinais_com_feedback !== undefined) {
+          html += '<div style="margin-bottom:6px"><span style="color:var(--muted)">Com feedback:</span> <strong>' + sessao.sinais_com_feedback + '</strong></div>';
+        }
+        if (sessao.taxa_acerto !== undefined) {
+          html += '<div style="margin-bottom:6px"><span style="color:var(--muted)">Taxa sessão:</span> <strong>' + escapeHtml(String(sessao.taxa_acerto)) + '</strong></div>';
+        } else if (sessao.mensagem) {
+          html += '<div style="margin-bottom:6px;color:var(--muted)">' + escapeHtml(String(sessao.mensagem)) + '</div>';
+        }
+      }
+      if (j.historico_tamanho !== undefined) {
+        html += '<div style="margin-bottom:6px"><span style="color:var(--muted)">Histórico interno:</span> <strong>' + j.historico_tamanho + '</strong></div>';
+      }
+      if (j.padroes_contexto !== undefined) {
+        html += '<div style="margin-bottom:6px"><span style="color:var(--muted)">Padrões de contexto:</span> <strong>' + j.padroes_contexto + '</strong></div>';
+      }
+      if (j.pesos && typeof j.pesos === 'object') {
+        var nPesos = Object.keys(j.pesos).length;
+        html += '<div style="margin-bottom:6px"><span style="color:var(--muted)">Pesos aprendidos:</span> <strong>' + nPesos + '</strong></div>';
+      }
+
+      // Se nada foi preenchido acima, exibe JSON bruto para não aparentar "não carregou".
+      if (html === '<div style="margin-top:8px">') {
+        html += '<pre style="white-space:pre-wrap;font-size:11px;line-height:1.45;color:var(--text);background:var(--surface);padding:10px;border-radius:8px;border:1px solid var(--border)">' +
+          escapeHtml(JSON.stringify(j, null, 2)) + '</pre>';
+      }
+      html += '</div>';
+
+      if (statsEl) statsEl.innerHTML = html || '<span style="color:var(--muted)">Sem dados de aprendizado ainda</span>';
+    } catch (e) {
+      if (statsEl) statsEl.innerHTML = '<span style="color:var(--neg)">Erro: ' + escapeHtml(String(e)) + '</span>';
+    }
+  }
+
+  async function carregarSugestaoAjuste() {
+    var out = document.getElementById('sim-ajuste-sugestao');
+    var tipoEl = document.getElementById('sim-smart-tipo');
+    var minEl = document.getElementById('sim-ajuste-min-amostras');
+    var tipo = tipoEl ? (tipoEl.value || 'rua') : 'rua';
+    var minA = minEl ? Math.max(1, Math.min(200, parseInt(minEl.value, 10) || 100)) : 100;
+    if (minEl) minEl.value = String(minA);
+    if (out) out.innerHTML = '<span style="color:var(--muted)">Gerando sugestão...</span>';
+    try {
+      var url = '/api/simulacao-smart/sugestao-ajuste?tipo=' + encodeURIComponent(tipo) + '&min_amostras=' + encodeURIComponent(minA);
+      var r = await fetchWithTimeout(url, 12000);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      var j = await r.json();
+      var itens = (j && j.itens) ? j.itens : [];
+      if (!itens.length) {
+        var diag = (j && j.diagnostico) ? j.diagnostico : null;
+        var htmlVazio = '<span style="color:var(--muted)">Sem sugestões com amostra mínima atual.</span>';
+        if (diag) {
+          htmlVazio += '<div style="margin-top:8px;font-size:11px;color:var(--muted)">' +
+            'Indicadores com stats: <strong style="color:var(--text)">' + escapeHtml(String(diag.total_indicadores || 0)) + '</strong>' +
+            ' · Elegíveis: <strong style="color:var(--text)">' + escapeHtml(String(diag.elegiveis || 0)) + '</strong>' +
+            ' · Abaixo do mínimo: <strong style="color:var(--text)">' + escapeHtml(String(diag.abaixo_minimo || 0)) + '</strong>' +
+            '</div>';
+          var top = Array.isArray(diag.top_abaixo_minimo) ? diag.top_abaixo_minimo : [];
+          if (top.length) {
+            htmlVazio += '<div style="margin-top:8px;font-size:11px;color:var(--muted)">Mais próximos do mínimo:</div>';
+            htmlVazio += '<ul style="margin:6px 0 0 18px;padding:0;font-size:11px;color:var(--muted)">';
+            top.slice(0, 5).forEach(function (it) {
+              htmlVazio += '<li>' + escapeHtml(String(it.indicador)) +
+                ': ' + escapeHtml(String(it.total || 0)) +
+                ' amostras (faltam ' + escapeHtml(String(it.faltam || 0)) + ')</li>';
+            });
+            htmlVazio += '</ul>';
+          }
+        }
+        if (out) out.innerHTML = htmlVazio;
+        return;
+      }
+      var html = '';
+      html += '<div style="margin-bottom:8px;color:var(--muted)">Modo do motor: <strong style="color:var(--text)">' + escapeHtml(String(j.auto_apply ? 'automático' : 'manual')) + '</strong></div>';
+      html += '<div style="overflow:auto;border:1px solid var(--border);border-radius:8px">';
+      html += '<table class="tbl-res" style="width:100%;min-width:680px;font-size:12px"><thead><tr><th>Indicador</th><th>Peso atual</th><th>Peso sugerido</th><th>Δ</th><th>Amostras</th><th>Taxa</th></tr></thead><tbody>';
+      itens.forEach(function (it) {
+        var d = Number(it.delta || 0);
+        var cor = d > 0 ? 'var(--ok)' : (d < 0 ? 'var(--neg)' : 'var(--muted)');
+        html += '<tr>' +
+          '<td>' + escapeHtml(String(it.indicador)) + '</td>' +
+          '<td>' + escapeHtml(String(it.peso_atual)) + '</td>' +
+          '<td><strong>' + escapeHtml(String(it.peso_sugerido)) + '</strong></td>' +
+          '<td style="color:' + cor + '">' + escapeHtml((d > 0 ? '+' : '') + String(it.delta)) + '</td>' +
+          '<td>' + escapeHtml(String(it.total)) + ' (' + escapeHtml(String(it.acertos)) + '/' + escapeHtml(String(it.erros)) + ')</td>' +
+          '<td>' + escapeHtml(String(Math.round(Number(it.taxa || 0) * 1000) / 10)) + '%</td>' +
+          '</tr>';
+      });
+      html += '</tbody></table></div>';
+      if (out) out.innerHTML = html;
+    } catch (e) {
+      if (out) out.innerHTML = '<span style="color:var(--neg)">Erro: ' + escapeHtml(String(e)) + '</span>';
+    }
+  }
+
+  async function aplicarSugestaoAjuste() {
+    var out = document.getElementById('sim-ajuste-sugestao');
+    var tipoEl = document.getElementById('sim-smart-tipo');
+    var minEl = document.getElementById('sim-ajuste-min-amostras');
+    var tipo = tipoEl ? (tipoEl.value || 'rua') : 'rua';
+    var minA = minEl ? Math.max(1, Math.min(200, parseInt(minEl.value, 10) || 100)) : 100;
+    if (!confirm('Aplicar ajuste sugerido de pesos para "' + tipo + '"?')) return;
+    if (out) out.innerHTML = '<span style="color:var(--muted)">Aplicando ajuste...</span>';
+    try {
+      var url = '/api/simulacao-smart/aplicar-ajuste?tipo=' + encodeURIComponent(tipo) + '&min_amostras=' + encodeURIComponent(minA);
+      var r = await fetch(url, { method: 'POST', credentials: 'same-origin' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      var j = await r.json();
+      if (out) out.innerHTML = '<span style="color:var(--ok)">Ajuste aplicado. Indicadores atualizados: ' + escapeHtml(String(j.aplicados || 0)) + '.</span>';
+      await carregarEstatisticasAprendizado();
+    } catch (e) {
+      if (out) out.innerHTML = '<span style="color:var(--neg)">Erro: ' + escapeHtml(String(e)) + '</span>';
+    }
+  }
+
+  function setupSimulacaoSmart() {
+    var btnExecutar = document.getElementById('btn-sim-smart-executar');
+    var btnResumo = document.getElementById('btn-atualizar-resumo');
+    var btnAprendizado = document.getElementById('btn-sim-aprendizado');
+    var btnSug = document.getElementById('btn-sim-sugestao-ajuste');
+    var btnAplicar = document.getElementById('btn-sim-aplicar-ajuste');
+
+    if (btnExecutar) btnExecutar.addEventListener('click', executarSimulacaoSmart);
+    if (btnResumo) btnResumo.addEventListener('click', carregarResumoSimulacao);
+    if (btnAprendizado) btnAprendizado.addEventListener('click', carregarEstatisticasAprendizado);
+    if (btnSug) btnSug.addEventListener('click', carregarSugestaoAjuste);
+    if (btnAplicar) btnAplicar.addEventListener('click', aplicarSugestaoAjuste);
+
+    // Carregar resumo ao abrir a aba
+    carregarResumoSimulacao();
+  }
+
   async function init() {
     try {
       var st = await fetchWithTimeout('/api/hub/status', 12000);
@@ -2794,6 +3222,7 @@ textarea{min-height:120px;resize:vertical}
     setupHubMainTabs();
     setupDbSubTabs();
     setupDbFilters();
+    setupSimulacaoSmart();
     var btnResetAll = document.querySelectorAll('.btn-reset-db');
     var btnCancelReset = document.getElementById('rua-reset-cancel');
     var btnConfirmReset = document.getElementById('rua-reset-confirm');
@@ -2817,8 +3246,6 @@ textarea{min-height:120px;resize:vertical}
     renderHubHeaderStatsByActiveTipo();
     var btnCons = document.getElementById('btn-verificar-consistencia');
     if (btnCons) btnCons.addEventListener('click', verificarConsistenciaDados);
-    var btnSimLab = document.getElementById('btn-simulacao-lab');
-    if (btnSimLab) btnSimLab.addEventListener('click', runSimulacaoLab);
     if (snapshotTimer) clearInterval(snapshotTimer);
     snapshotTimer = setInterval(loadSnapshot, HUB_REFRESH_MS);
 

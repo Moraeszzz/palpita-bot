@@ -184,6 +184,19 @@ async def _persistir_snapshot_open(
             opcao_mais_de_id=mid_mais,
             opcao_ate_id=mid_ate,
         )
+        # Gera sinal automático para este mercado OPEN (ciclo previsão -> feedback automático no RESOLVED).
+        try:
+            from smart_signal_generator import gerar_sinal_automatico_mercado
+
+            await gerar_sinal_automatico_mercado(
+                tipo_evento=tipo,
+                market_id=int(market_id),
+                local=_rodovia_local_do_mercado(m) if tipo == "rodovia" else "",
+                opcao_mais_de_label=ml,
+                opcao_ate_label=al,
+            )
+        except Exception:
+            logger.debug("gerar_sinal_automatico_mercado falhou tipo=%s market_id=%s", tipo, market_id, exc_info=True)
     except Exception:
         logger.debug("persistir snapshot OPEN falhou tipo=%s market_id=%s", tipo, market_id, exc_info=True)
 
@@ -614,6 +627,21 @@ async def _gravar_mercado_resolvido(
         resultado_label=wlabel,
         api_payload_json=payload,
     )
+    
+    # ════════════════════════════════════════════════════════════════════════════
+    # FEEDBACK PARA O MOTOR DE APRENDIZADO INTELIGENTE
+    # ════════════════════════════════════════════════════════════════════════════
+    try:
+        await _enviar_feedback_motor_aprendizado(
+            tipo=tipo,
+            market_id=mid_i,
+            resultado_label=wlabel,
+            contagem_final=c_final,
+            market_data=market_rich,
+        )
+    except Exception:
+        logger.debug("Erro ao enviar feedback para motor de aprendizado", exc_info=True)
+    
     if inserted:
         return True
     # Se já existia snapshot OPEN, atualizar com os campos finais do RESOLVED.
@@ -636,6 +664,87 @@ async def _gravar_mercado_resolvido(
         resultado_label=wlabel,
         api_payload_json=payload,
     )
+
+
+async def _enviar_feedback_motor_aprendizado(
+    tipo: str,
+    market_id: int,
+    resultado_label: Optional[str],
+    contagem_final: Optional[int],
+    market_data: dict[str, Any],
+) -> None:
+    """
+    Envia feedback para o motor de aprendizado inteligente quando um resultado é resolvido.
+    Isso permite que o sistema aprenda com acertos e erros automaticamente.
+    """
+    try:
+        from intelligent_learning_engine import get_engine
+        
+        engine = await get_engine()
+        
+        # Determinar resultado real
+        resultado_real = None
+        if resultado_label:
+            label_lower = resultado_label.lower()
+            if "mais" in label_lower or "sobe" in label_lower:
+                resultado_real = "mais"
+            elif "até" in label_lower or "ate" in label_lower or "desce" in label_lower:
+                resultado_real = "ate"
+        
+        if not resultado_real:
+            return
+        
+        # Extrair local se aplicável
+        local = None
+        if tipo == "rodovia":
+            local = _rodovia_local_do_mercado(market_data)
+        elif tipo == "rua":
+            titulo = market_data.get("title") or ""
+            # Extrair local do título se possível
+            if "São Paulo" in titulo or "SP" in titulo:
+                local = "São Paulo"
+            elif "Rio" in titulo or "RJ" in titulo:
+                local = "Rio de Janeiro"
+        
+        # Registrar resultado no motor
+        await engine.registrar_resultado(
+            tipo_evento=tipo,
+            local=local or "geral",
+            resultado_real=resultado_real,
+            confianca_prevista=0.5,  # Sem previsão anterior
+            dados_extras={
+                "market_id": market_id,
+                "contagem_final": contagem_final,
+            }
+        )
+        
+        logger.debug(
+            "Feedback enviado para motor de aprendizado: tipo=%s, resultado=%s, local=%s",
+            tipo, resultado_real, local
+        )
+        
+    except ImportError:
+        logger.debug("Motor de aprendizado inteligente não disponível")
+    except Exception as e:
+        logger.debug("Erro no feedback do motor de aprendizado: %s", e)
+
+    # Feedback do gerador smart por market_id (quando houve sinal no OPEN).
+    try:
+        from smart_signal_generator import registrar_feedback_por_market_id
+
+        res = await registrar_feedback_por_market_id(
+            tipo_evento=tipo,
+            market_id=market_id,
+            resultado_label=resultado_label,
+        )
+        if res.get("ok"):
+            logger.debug(
+                "Feedback smart_signal_generator aplicado market_id=%s signal_id=%s",
+                market_id,
+                res.get("signal_id"),
+            )
+    except Exception:
+        logger.debug("feedback smart_signal_generator falhou market_id=%s", market_id, exc_info=True)
 
 
 async def tick_resultados_watcher() -> dict[str, Any]:
