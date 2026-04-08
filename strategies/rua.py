@@ -2,6 +2,8 @@
 strategies/rua.py — Estratégia para mercados de rua/pedestres.
 
 Lógica alinhada ao par complementar «Mais de» / «Até» no livro:
+- Usa indicadores técnicos (streak, RSI, Z-score, etc.) via rua_technical_indicators
+- Aplica regras de proteção para evitar "erros bestas"
 - Preço desta perna acima da média histórica → BUY (maior score nesta perna)
 - Preço abaixo da média → HOLD nesta opção (a outra perna tende a ser preferida)
 - Anomalias fortes (±6%): reforço de score quando BUY
@@ -9,16 +11,34 @@ Lógica alinhada ao par complementar «Mais de» / «Até» no livro:
 
 import numpy as np
 from datetime import datetime, timezone
+from typing import Any, Optional
 
 import database as db
 from config import get_score_decisao_min
 import learning_engine as le
+
+try:
+    from rua_technical_indicators import calcular_ajuste_indicadores_rua
+
+    INDICADORES_DISPONIVEIS = True
+except ImportError:
+    INDICADORES_DISPONIVEIS = False
 
 
 def _zscore(valor: float, media: float, desvio: float) -> float:
     if desvio < 1e-9:
         return 0.0
     return (valor - media) / desvio
+
+
+def _extrair_limiar_do_label(label: str) -> Optional[int]:
+    """Extrai o número do label 'Mais de 82' ou 'Até 82'."""
+    import re
+
+    if not label:
+        return None
+    m = re.search(r"(\d+)", str(label))
+    return int(m.group(1)) if m else None
 
 
 async def analisar(
@@ -30,7 +50,7 @@ async def analisar(
     pesos: dict,
 ) -> tuple[float, dict, str]:
     """
-    Analisa um mercado de rua com estratégia mean-reverting.
+    Analisa um mercado de rua com estratégia mean-reverting + indicadores técnicos.
     Returns (score, detalhes, decisao).
     """
     now = datetime.now(timezone.utc)
@@ -42,23 +62,112 @@ async def analisar(
         local, dia_sem, hora, minuto, preco_atual, historico_recente, pesos
     )
 
-    # Penalidade: fins de semana têm padrão diferente
     if dia_sem >= 5:
         score *= 0.85
         det["penalidade_fds"] = True
 
-    # Busca média histórica do horário
     faixa = le._faixa_hora(hora, minuto)
     feat = await db.get_feature("rua", local, dia_sem, faixa)
     media_hist = feat["media"] if feat else preco_atual
     desvio_hist = feat["desvio_padrao"] if feat else 0.0
     det["media_hist"] = round(media_hist, 4)
 
+    indicadores_aplicados = False
+    regra_protecao: Optional[str] = None
+
+    if INDICADORES_DISPONIVEIS:
+        try:
+            rows_palpita = await db.listar_palpita_resultados(tipo_evento="rua", limite=50)
+
+            if len(rows_palpita) >= 5:
+                limiar = _extrair_limiar_do_label(local) or 82
+
+                resultado_ind = calcular_ajuste_indicadores_rua(rows_palpita, limiar, limiar)
+
+                if resultado_ind.get("ativo"):
+                    indicadores_aplicados = True
+                    delta_pm = resultado_ind.get("delta_pm", 0)
+                    score_ind = resultado_ind.get("score_bruto", 0)
+                    regra_protecao = resultado_ind.get("regra_protecao")
+                    confianca_ind = resultado_ind.get("confianca", 0)
+
+                    det["indicadores_tecnicos"] = {
+                        "delta_pm": delta_pm,
+                        "score_bruto": score_ind,
+                        "regra_protecao": regra_protecao,
+                        "confianca": confianca_ind,
+                    }
+
+                    indicadores = resultado_ind.get("indicadores", {})
+
+                    streak = indicadores.get("streak", {})
+                    if streak:
+                        det["streak"] = {
+                            "n": streak.get("streak", 0),
+                            "direcao": streak.get("direcao"),
+                            "reversao_esperada": streak.get("reversao_esperada", False),
+                        }
+
+                    rsi = indicadores.get("rsi", {})
+                    if rsi:
+                        det["rsi"] = rsi.get("rsi", 50)
+
+                    zscore_ind = indicadores.get("zscore", {})
+                    if zscore_ind:
+                        det["zscore_indicador"] = zscore_ind.get("zscore", 0)
+
+                    consenso = indicadores.get("consenso", {})
+                    if consenso:
+                        det["consenso_indicadores"] = consenso.get("consenso", 0.5)
+
+                    if regra_protecao:
+                        det["regra_protecao_ativa"] = regra_protecao
+
+                        local_lower = local.lower()
+                        eh_mais_de = "mais" in local_lower
+                        eh_ate = "até" in local_lower or "ate" in local_lower
+
+                        if eh_mais_de and score_ind > 0:
+                            score = min(100, score + 15 * abs(float(score_ind)))
+                            det["boost_indicadores"] = f"+{15 * abs(float(score_ind)):.1f} (regra: {regra_protecao})"
+                        elif eh_ate and score_ind < 0:
+                            score = min(100, score + 15 * abs(float(score_ind)))
+                            det["boost_indicadores"] = f"+{15 * abs(float(score_ind)):.1f} (regra: {regra_protecao})"
+                        elif eh_mais_de and score_ind < 0:
+                            score = max(0, score - 20 * abs(float(score_ind)))
+                            det["penalidade_indicadores"] = f"-{20 * abs(float(score_ind)):.1f} (regra: {regra_protecao})"
+                        elif eh_ate and score_ind > 0:
+                            score = max(0, score - 20 * abs(float(score_ind)))
+                            det["penalidade_indicadores"] = f"-{20 * abs(float(score_ind)):.1f} (regra: {regra_protecao})"
+
+                    else:
+                        ajuste_score = float(delta_pm) * 50
+
+                        local_lower = local.lower()
+                        eh_mais_de = "mais" in local_lower
+
+                        if eh_mais_de and delta_pm > 0:
+                            score = min(100, score + ajuste_score)
+                        elif not eh_mais_de and delta_pm < 0:
+                            score = min(100, score + abs(ajuste_score))
+                        elif eh_mais_de and delta_pm < 0:
+                            score = max(0, score + ajuste_score)
+                        else:
+                            score = max(0, score - abs(ajuste_score))
+
+                        if abs(ajuste_score) > 1:
+                            det["ajuste_indicadores"] = round(ajuste_score, 2)
+
+        except Exception as e:
+            det["erro_indicadores"] = str(e)
+
+    det["indicadores_aplicados"] = indicadores_aplicados
+
     decisao = "HOLD"
     if score >= get_score_decisao_min() and media_hist > 0:
         diff_pct = (preco_atual - media_hist) / media_hist
         det["diff_pct_media"] = round(diff_pct, 4)
-        det["zscore"] = round(_zscore(preco_atual, media_hist, desvio_hist), 3)
+        det["zscore_preco"] = round(_zscore(preco_atual, media_hist, desvio_hist), 3)
 
         if diff_pct > 0.03:
             decisao = "BUY"
@@ -73,6 +182,17 @@ async def analisar(
             if diff_pct < -0.06:
                 det["anomalia"] = "contrato_barato"
 
-    det["estrategia"] = "rua_mean_reverting"
+    if regra_protecao and "EXTREMO" in regra_protecao:
+        local_lower = local.lower()
+        eh_mais_de = "mais" in local_lower
+
+        score_ind = float(det.get("indicadores_tecnicos", {}).get("score_bruto", 0))
+
+        if (eh_mais_de and score_ind > 0.5) or (not eh_mais_de and score_ind < -0.5):
+            decisao = "BUY"
+            score = max(score, 75)
+            det["decisao_forcada"] = f"Regra {regra_protecao} ativa - BUY forçado"
+
+    det["estrategia"] = "rua_mean_reverting_v2"
     det["score_final"] = round(score, 2)
     return round(score, 2), det, decisao

@@ -10,8 +10,17 @@ Sistema de trading algorítmico com **aprendizado contínuo baseado em 30 dias d
 previsao_bot/
 ├── run_bot.py            # 🚀 Entry point (verificações + inicia bot)
 ├── bot.py                # Bot Telegram + jobs periódicos
+├── dashboard_api.py      # API FastAPI + hub web
+├── hub_routes.py         # Rotas do hub (Rua/Bitcoin/Rodovia)
 ├── trading_engine.py     # Motor de trading: escaneia mercados e executa ordens
 ├── learning_engine.py    # Motor de aprendizado: scores e features históricas
+├── rua_ai_probability.py # Probabilidade Rua (histórico + IA local + indicadores + FR)
+├── bitcoin_ai_probability.py # Probabilidade Bitcoin no hub (histórico + dropout)
+├── rua_technical_indicators.py # Indicadores técnicos da Rua
+├── signal_generator.py   # Gerador de sinais Rua (módulo dedicado; CLI: `python signal_generator.py`)
+├── signal_monitor.py     # Monitor em loop do sinal Rua (stdout)
+├── static/
+│   └── signal_dashboard.html  # Página simples em /static/signal_dashboard.html (mesmo servidor)
 ├── backtest.py           # Simulação histórica otimizada
 ├── simulator.py          # Gerador de dados sintéticos vetorizado (numpy)
 ├── rebuild_features.py   # Rebuild standalone de features históricas
@@ -29,7 +38,7 @@ previsao_bot/
 │   └── validators.py     # Validação de inputs
 ├── tests/
 │   ├── conftest.py
-│   └── test_all.py       # 70 testes unitários e de integração
+│   └── test_all.py       # Suite unitária e de integração
 ├── requirements.txt
 ├── pytest.ini
 └── .env.example
@@ -162,15 +171,57 @@ Cada aposta usa esse % do saldo BRL livre lido na API no momento; sem teto diár
 
 **Score ≥ 65 → executa ordem** (configurável via `/config score_minimo`)
 
-### Estratégias por Tipo
+### Estratégias por tipo (visão geral)
 
-| Tipo | Estratégia | Backtest (dados sintéticos) |
+| Tipo | Motor de execução (`strategies/`) | Backtest (dados sintéticos) |
 |---|---|---|
 | **Rodovia** | Mean-reverting por padrão horário | **73–75% de acerto** |
-| **Rua** | Mean-reverting + anomalia (Ornstein-Uhlenbeck) | **58–60% de acerto** |
-| **Bitcoin** | Detecção de regime (EMA crossover) + RSI + Bollinger | ~53% sintético, **melhor com dados reais** |
+| **Rua** | Mean-reverting vs média do horário + anomalias | **58–60% de acerto** |
+| **Bitcoin** | Regime (EMA) + RSI + Bollinger (squeeze evita entrada) | ~53% sintético; **melhor com dados reais** |
 
-> **Nota sobre Bitcoin:** Com dados sintéticos (random walk), indicadores técnicos de curto prazo ficam próximos de 50%. Com dados reais da API Previsao.io (mercados que resolvem em 0 ou 1), a estratégia de regime detection funciona significativamente melhor porque os preços têm tendência clara em direção à resolução.
+Há **duas camadas** para Rua e Bitcoin:
+
+1. **Execução automática** — `trading_engine.py` chama `strategies/rua.py` ou `strategies/bitcoin.py` com histórico de preços e score de aprendizado.
+2. **Painel no hub** — `rua_ai_probability.py` e `bitcoin_ai_probability.py` produzem P(Mais)/P(Até) ou P(Sobe)/P(Desce) a partir do histórico Palpita/SQLite (e, na Rua, mercado/orderbook para FR). São independentes da lógica de BUY/HOLD do motor, mas alimentam o dashboard e o laboratório offline.
+
+---
+
+#### Rua — execução (`strategies/rua.py`)
+
+- Score base via `learning_engine.score_rua` (padrões históricos por horário).
+- Penalidade em fins de semana (`score × 0.85`).
+- Compara o preço atual à **média histórica** da faixa de 10 minutos: acima de ~3% da média tende a **BUY** nesta perna; abaixo reduz score e mantém **HOLD** (a perna complementar é preferida).
+- Anomalia forte (acima de ~6%): bônus de score no BUY; abaixo de ~6% marca contrato «barato».
+
+#### Rua — probabilidade no hub (`rua_ai_probability.py` + `rua_lab_param.py`)
+
+Ordem lógica: base estatística (histórico oficial ponderado + racha nas três últimas rodadas) → **ΔP(Mais)** pelos indicadores → filtro **fluxo relativo (FR)** → mistura opcional com **IA local** (`LOCAL_AI_*`).
+
+- **Indicadores** (`rua_technical_indicators.py`, desligáveis com `RUA_INDICADORES_ATIVOS=0`): streak, z-score, RSI, médias (SMA/EMA), Bollinger, momentum, correlação com duração da rodada, taxa normalizada, mais sinais derivados (ex. alternância, ciclo horário). A força global do bloco é `RUA_INDICADORES_FORCA`; pesos relativos: `RUA_IND_PESO_STREAK`, `RUA_IND_PESO_ZSCORE`, `RUA_IND_PESO_RSI`, `RUA_IND_PESO_MEDIAS`, `RUA_IND_PESO_BOLLINGER`, `RUA_IND_PESO_MOMENTUM`, `RUA_IND_PESO_DURACAO`, `RUA_IND_PESO_TAXA_NORM`. Há **regras de proteção** que limitam ajustes em streaks longos, z-score extremo e combinações RSI/Bollinger em zonas extremas.
+- **Fluxo relativo (FR):** estimado a partir do mercado Palpita e do orderbook (`fluxo_relativo` em `fatores_temporais`). Com FR nos extremos (`RUA_FR_EXTREMO_ALTO` / `RUA_FR_EXTREMO_BAIXO`), a probabilidade não é «encolhida» para o meio; no **meio-termo**, `RUA_FR_MEIO_TERMO_ENCOLHER` puxa P(Mais) em direção a 0,5 (incerteza).
+- **Saída «Mais» / «Até»:** `RUA_INVERT=1` troca P(Mais) ↔ P(Até) na apresentação.
+- **Cache / IA:** `RUA_PROB_CACHE_TTL_SEC`, `RUA_IA_HTTP_TIMEOUT_SEC`; para não usar a IA na Rua: `RUA_IA_DISABLE=1`.
+
+**Sinais dedicados** — `signal_generator.py` usa confiança mínima **40** e histórico **80** rodadas (valores fixos no código, não via `.env`).
+
+---
+
+#### Bitcoin — execução (`strategies/bitcoin.py`)
+
+- **Regime** por cruzamento EMA5 vs EMA10 confirmado por 3 ticks; confiança aumenta com mais ticks alinhados.
+- **RSI(14)** filtra zonas extremas; **Bollinger(20)** mede largura de banda: **squeeze** forte (`bb_bandwidth` muito baixo) penaliza o score e evita entrada.
+- Pernas **Sobe** / **Desce** são mapeadas pelo rótulo do contrato; entradas BUY alinham «fade» ao regime (ex. regime de alta com RSI não extremo na perna Desce). RSI abaixo de 25 ou acima de 75 nas pernas correspondentes reforçam o sinal.
+
+#### Bitcoin — probabilidade no hub (`bitcoin_ai_probability.py`)
+
+Modelo **reduzido** e **distinto** do motor de trading: frequência histórica ponderada (Laplace) sobre resultados Bitcoin no SQLite, com **ajuste por dropout** do hub (erros recentes nas análises). Não usa médias móveis nem padrão horário neste módulo.
+
+- `BITCOIN_INVERTER_SINAL` / `INVERT_BTC`: troca P(Sobe) ↔ P(Desce) na saída.
+- `BITCOIN_NEUTRAL_MARGIN` (ou `MARGIN_BTC`): se \|P(Sobe) − 0,5\| ≤ margem, o payload marca **zona neutra** (útil no hub e no laboratório para cenários «abster»).
+
+> **Nota:** Nos dados sintéticos, indicadores de curto prazo do **motor** aproximam 50%. Com preços reais da API, o regime no `strategies/bitcoin.py` tende a funcionar melhor à medida que o preço converge para a resolução.
+
+---
 
 ### Aprendizado por Resultado
 
@@ -198,7 +249,7 @@ Estratégias que acertam mais ganham mais influência no score.
 python -m pytest tests/ -v
 ```
 
-**70 testes** cobrindo: segurança, validadores, banco de dados, engine de aprendizado, estratégias, formatadores e simulador.
+Suite cobrindo: segurança, validadores, banco de dados, engine de aprendizado, estratégias, formatadores, simulador e módulos de probabilidade/hub.
 
 ---
 

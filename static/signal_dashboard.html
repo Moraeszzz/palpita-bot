@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎯 Palpita Bot - Monitor de Sinais</title>
+    <style>
+        :root {
+            --bg-dark: #1a1a2e;
+            --bg-card: #16213e;
+            --accent: #0f3460;
+            --green: #00ff88;
+            --red: #ff4757;
+            --yellow: #ffa502;
+            --text: #e4e4e4;
+            --text-muted: #888;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            padding: 20px 0 30px;
+        }
+        
+        header h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+        
+        header p {
+            color: var(--text-muted);
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: var(--bg-card);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid var(--accent);
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--accent);
+        }
+        
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+        
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .status.online { background: var(--green); color: #000; }
+        .status.offline { background: var(--red); color: #fff; }
+        .status.loading { background: var(--yellow); color: #000; }
+        
+        .signal-display {
+            text-align: center;
+            padding: 30px 0;
+        }
+        
+        .signal-main {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+        
+        .signal-main.mais { color: var(--green); }
+        .signal-main.ate { color: var(--red); }
+        .signal-main.neutro { color: var(--yellow); }
+        
+        .signal-confidence {
+            font-size: 1.2rem;
+            color: var(--text-muted);
+        }
+        
+        .confidence-bar {
+            width: 100%;
+            height: 8px;
+            background: var(--accent);
+            border-radius: 4px;
+            margin-top: 15px;
+            overflow: hidden;
+        }
+        
+        .confidence-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+        
+        .confidence-fill.high { background: var(--green); }
+        .confidence-fill.medium { background: var(--yellow); }
+        .confidence-fill.low { background: var(--red); }
+        
+        .indicator-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        
+        .indicator {
+            background: var(--accent);
+            padding: 12px;
+            border-radius: 8px;
+        }
+        
+        .indicator-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+        
+        .indicator-value {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+        
+        .indicator-value.bullish { color: var(--green); }
+        .indicator-value.bearish { color: var(--red); }
+        .indicator-value.neutral { color: var(--yellow); }
+        
+        .motivo {
+            background: var(--accent);
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+        
+        .regra-badge {
+            display: inline-block;
+            background: var(--green);
+            color: #000;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+        
+        .btn {
+            background: var(--accent);
+            color: var(--text);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.2s;
+        }
+        
+        .btn:hover {
+            background: #1a4a8a;
+        }
+        
+        .btn.primary {
+            background: var(--green);
+            color: #000;
+        }
+        
+        .btn.primary:hover {
+            background: #00cc6a;
+        }
+        
+        .actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        
+        .timestamp {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            margin-top: 20px;
+        }
+        
+        .history {
+            margin-top: 10px;
+        }
+        
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid var(--accent);
+        }
+        
+        .history-item:last-child {
+            border-bottom: none;
+        }
+        
+        .error {
+            background: rgba(255, 71, 87, 0.2);
+            border: 1px solid var(--red);
+            padding: 15px;
+            border-radius: 8px;
+            color: var(--red);
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .loading-text {
+            animation: pulse 1.5s infinite;
+        }
+        
+        /* Mobile */
+        @media (max-width: 768px) {
+            .signal-main {
+                font-size: 2rem;
+            }
+            
+            .indicator-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎯 Palpita Bot - Monitor de Sinais</h1>
+            <p>Sinais automáticos para mercados RUA</p>
+        </header>
+        
+        <div class="grid">
+            <!-- Card do Sinal Atual -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📊 Sinal Atual</span>
+                    <span id="status" class="status loading">Carregando...</span>
+                </div>
+                
+                <div class="signal-display">
+                    <div id="signal-main" class="signal-main neutro">--</div>
+                    <div id="signal-confidence" class="signal-confidence">Confiança: --%</div>
+                    <div class="confidence-bar">
+                        <div id="confidence-fill" class="confidence-fill low" style="width: 0%"></div>
+                    </div>
+                </div>
+                
+                <div id="motivo" class="motivo" style="display: none;"></div>
+                
+                <div id="regra" style="text-align: center; display: none;">
+                    <span class="regra-badge">REGRA ATIVA</span>
+                </div>
+                
+                <div class="actions">
+                    <button class="btn primary" onclick="atualizarSinal()">🔄 Atualizar</button>
+                    <button class="btn" onclick="executarBacktest()">📈 Backtest</button>
+                </div>
+                
+                <div id="timestamp" class="timestamp"></div>
+            </div>
+            
+            <!-- Card de Indicadores -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📈 Indicadores</span>
+                </div>
+                
+                <div id="indicators" class="indicator-grid">
+                    <div class="indicator">
+                        <div class="indicator-label">Streak</div>
+                        <div id="ind-streak" class="indicator-value">--</div>
+                    </div>
+                    <div class="indicator">
+                        <div class="indicator-label">RSI (14)</div>
+                        <div id="ind-rsi" class="indicator-value">--</div>
+                    </div>
+                    <div class="indicator">
+                        <div class="indicator-label">Z-Score</div>
+                        <div id="ind-zscore" class="indicator-value">--</div>
+                    </div>
+                    <div class="indicator">
+                        <div class="indicator-label">Consenso</div>
+                        <div id="ind-consenso" class="indicator-value">--</div>
+                    </div>
+                    <div class="indicator">
+                        <div class="indicator-label">Bollinger</div>
+                        <div id="ind-bollinger" class="indicator-value">--</div>
+                    </div>
+                    <div class="indicator">
+                        <div class="indicator-label">Momentum</div>
+                        <div id="ind-momentum" class="indicator-value">--</div>
+                    </div>
+                </div>
+                
+                <div id="error" class="error" style="display: none; margin-top: 15px;"></div>
+            </div>
+        </div>
+        
+        <!-- Card de Backtest -->
+        <div class="card" id="backtest-card" style="display: none;">
+            <div class="card-header">
+                <span class="card-title">📊 Resultado do Backtest</span>
+                <button class="btn" onclick="fecharBacktest()" style="padding: 5px 10px;">✕</button>
+            </div>
+            <div id="backtest-result"></div>
+        </div>
+    </div>
+    
+    <script>
+        const API_BASE = '/api/hub';
+        
+        async function atualizarSinal() {
+            const status = document.getElementById('status');
+            const signalMain = document.getElementById('signal-main');
+            const signalConfidence = document.getElementById('signal-confidence');
+            const confidenceFill = document.getElementById('confidence-fill');
+            const motivo = document.getElementById('motivo');
+            const regra = document.getElementById('regra');
+            const timestamp = document.getElementById('timestamp');
+            const error = document.getElementById('error');
+            
+            status.textContent = 'Carregando...';
+            status.className = 'status loading';
+            error.style.display = 'none';
+            
+            try {
+                const resp = await fetch(`${API_BASE}/sinal/rua`);
+                const data = await resp.json();
+                
+                if (!resp.ok) {
+                    throw new Error(data.detail || 'Erro ao buscar sinal');
+                }
+                
+                // Atualizar sinal principal
+                const sinal = data.sinal || 'NEUTRO';
+                signalMain.textContent = sinal;
+                
+                if (sinal.includes('MAIS')) {
+                    signalMain.className = 'signal-main mais';
+                } else if (sinal.includes('ATÉ') || sinal.includes('ATE')) {
+                    signalMain.className = 'signal-main ate';
+                } else {
+                    signalMain.className = 'signal-main neutro';
+                }
+                
+                // Confiança
+                const conf = data.confianca || 0;
+                signalConfidence.textContent = `Confiança: ${conf}%`;
+                confidenceFill.style.width = `${conf}%`;
+                
+                if (conf >= 70) {
+                    confidenceFill.className = 'confidence-fill high';
+                } else if (conf >= 50) {
+                    confidenceFill.className = 'confidence-fill medium';
+                } else {
+                    confidenceFill.className = 'confidence-fill low';
+                }
+                
+                // Motivo
+                if (data.motivo) {
+                    motivo.textContent = data.motivo;
+                    motivo.style.display = 'block';
+                } else {
+                    motivo.style.display = 'none';
+                }
+                
+                // Regra de proteção
+                if (data.regra_aplicada) {
+                    regra.querySelector('.regra-badge').textContent = data.regra_aplicada;
+                    regra.style.display = 'block';
+                } else {
+                    regra.style.display = 'none';
+                }
+                
+                // Indicadores
+                const ind = data.indicadores || {};
+                atualizarIndicadores(ind);
+                
+                // Timestamp
+                timestamp.textContent = `Última atualização: ${new Date().toLocaleTimeString()}`;
+                
+                status.textContent = 'Online';
+                status.className = 'status online';
+                
+            } catch (e) {
+                console.error('Erro:', e);
+                status.textContent = 'Erro';
+                status.className = 'status offline';
+                error.textContent = e.message;
+                error.style.display = 'block';
+            }
+        }
+        
+        function atualizarIndicadores(ind) {
+            // Streak
+            const streak = ind.streak || {};
+            const streakEl = document.getElementById('ind-streak');
+            if (streak.streak) {
+                const dir = streak.direcao === 'mais_de' ? '↑' : '↓';
+                streakEl.textContent = `${streak.streak}× ${dir}`;
+                streakEl.className = 'indicator-value ' + (streak.reversao_esperada ? 'bearish' : 'neutral');
+            }
+            
+            // RSI
+            const rsi = ind.rsi || {};
+            const rsiEl = document.getElementById('ind-rsi');
+            if (rsi.rsi !== undefined) {
+                rsiEl.textContent = rsi.rsi.toFixed(1);
+                if (rsi.rsi > 70) rsiEl.className = 'indicator-value bearish';
+                else if (rsi.rsi < 30) rsiEl.className = 'indicator-value bullish';
+                else rsiEl.className = 'indicator-value neutral';
+            }
+            
+            // Z-Score
+            const zscore = ind.zscore || {};
+            const zscoreEl = document.getElementById('ind-zscore');
+            if (zscore.zscore !== undefined) {
+                zscoreEl.textContent = zscore.zscore.toFixed(2);
+                if (zscore.outlier) {
+                    zscoreEl.className = 'indicator-value ' + (zscore.zscore > 0 ? 'bearish' : 'bullish');
+                } else {
+                    zscoreEl.className = 'indicator-value neutral';
+                }
+            }
+            
+            // Consenso
+            const consenso = ind.consenso || {};
+            const consensoEl = document.getElementById('ind-consenso');
+            if (consenso.consenso !== undefined) {
+                consensoEl.textContent = `${(consenso.consenso * 100).toFixed(0)}%`;
+                consensoEl.className = 'indicator-value ' + (consenso.consenso >= 0.75 ? 'bullish' : 'neutral');
+            }
+            
+            // Bollinger
+            const boll = ind.bollinger || {};
+            const bollEl = document.getElementById('ind-bollinger');
+            if (boll.posicao !== undefined) {
+                bollEl.textContent = `${(boll.posicao * 100).toFixed(0)}%`;
+                if (boll.posicao > 0.9) bollEl.className = 'indicator-value bearish';
+                else if (boll.posicao < 0.1) bollEl.className = 'indicator-value bullish';
+                else bollEl.className = 'indicator-value neutral';
+            }
+            
+            // Momentum
+            const mom = ind.momentum || {};
+            const momEl = document.getElementById('ind-momentum');
+            if (mom.momentum_3 !== undefined) {
+                const val = mom.momentum_3;
+                momEl.textContent = val >= 0 ? `+${val.toFixed(1)}` : val.toFixed(1);
+                momEl.className = 'indicator-value ' + (val > 5 ? 'bullish' : val < -5 ? 'bearish' : 'neutral');
+            }
+        }
+        
+        async function executarBacktest() {
+            const card = document.getElementById('backtest-card');
+            const result = document.getElementById('backtest-result');
+            
+            card.style.display = 'block';
+            result.innerHTML = '<p class="loading-text">Executando backtest...</p>';
+            
+            try {
+                const resp = await fetch(`${API_BASE}/sinal/backtest?limite=200`);
+                const data = await resp.json();
+                
+                if (!resp.ok || data.erro) {
+                    throw new Error(data.detail || data.erro || 'Erro no backtest');
+                }
+                
+                let html = `
+                    <div class="indicator-grid" style="margin-bottom: 15px;">
+                        <div class="indicator">
+                            <div class="indicator-label">Total de Sinais</div>
+                            <div class="indicator-value">${data.total_sinais}</div>
+                        </div>
+                        <div class="indicator">
+                            <div class="indicator-label">Taxa de Acerto</div>
+                            <div class="indicator-value ${data.taxa_acerto_geral >= 55 ? 'bullish' : 'bearish'}">${data.taxa_acerto_geral}%</div>
+                        </div>
+                        <div class="indicator">
+                            <div class="indicator-label">Acertos</div>
+                            <div class="indicator-value bullish">${data.acertos}</div>
+                        </div>
+                        <div class="indicator">
+                            <div class="indicator-label">Erros</div>
+                            <div class="indicator-value bearish">${data.erros}</div>
+                        </div>
+                    </div>
+                `;
+                
+                // Métricas por regra
+                const regras = data.metricas_por_regra || {};
+                if (Object.keys(regras).length > 0) {
+                    html += '<h4 style="margin: 15px 0 10px;">Por Regra de Proteção:</h4>';
+                    html += '<div class="history">';
+                    for (const [regra, metricas] of Object.entries(regras)) {
+                        const taxa = metricas.taxa_acerto;
+                        html += `
+                            <div class="history-item">
+                                <span>${regra}</span>
+                                <span class="${taxa >= 55 ? 'indicator-value bullish' : 'indicator-value bearish'}">
+                                    ${taxa}% (${metricas.acertos}/${metricas.total})
+                                </span>
+                            </div>
+                        `;
+                    }
+                    html += '</div>';
+                }
+                
+                result.innerHTML = html;
+                
+            } catch (e) {
+                result.innerHTML = `<div class="error">${e.message}</div>`;
+            }
+        }
+        
+        function fecharBacktest() {
+            document.getElementById('backtest-card').style.display = 'none';
+        }
+        
+        // Atualizar automaticamente a cada 30 segundos
+        setInterval(atualizarSinal, 30000);
+        
+        // Carregar ao iniciar
+        atualizarSinal();
+    </script>
+</body>
+</html>

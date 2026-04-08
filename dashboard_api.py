@@ -51,6 +51,7 @@ os.environ.setdefault("BOT_TOKEN", "dashboard")
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, validator
 
 import aiosqlite
@@ -132,6 +133,10 @@ async def _resolve_previsao_keys(
 app = FastAPI(title="Previsao.io Bot Dashboard", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(hub_router)
+
+_static_dir = os.path.join(_ROOT, "static")
+if os.path.isdir(_static_dir):
+    app.mount("/static", StaticFiles(directory=_static_dir), name="static")
 
 # ─────────────────────────────────────────────────────────────────────────────
 # MODELOS

@@ -46,7 +46,12 @@ from rua_technical_indicators import calcular_ajuste_indicadores_rua, resumo_ind
 import database as db
 from api_client import REQUEST_TIMEOUT
 from hub_dropout import ajustar_peso_blend_modelo_local
-from palpita_public import get_market, list_open_markets_all_pages, pick_latest_market_id_per_tipo
+from palpita_public import (
+    get_market,
+    get_orderbook_with_meta,
+    list_open_markets_all_pages,
+    pick_latest_market_id_per_tipo,
+)
 from palpita_resultados_watcher import _classificar_mais_ate
 
 logger = logging.getLogger(__name__)
@@ -194,6 +199,103 @@ def _encolher_prob_mais_de_meio_termo_fr(
 def _fatores_minimos_rua() -> dict[str, Any]:
     """Sem cálculo de FR: o encolher por meio-termo não altera a probabilidade."""
     return {"fluxo_relativo": None}
+
+
+def _fluxo_relativo_market_orderbook(
+    market: Optional[dict[str, Any]],
+    orderbook: Optional[dict[str, Any]],
+    mais_sid: Optional[int],
+    ate_sid: Optional[int],
+) -> Optional[float]:
+    """
+    Estima FR = pressão do «Mais de» / pressão do «Até».
+    Prioriza impliedProb da seleção no mercado; fallback para quantidade no book.
+    """
+    m = market if isinstance(market, dict) else {}
+    sels = [s for s in (m.get("selections") or []) if isinstance(s, dict)]
+    by_id: dict[int, dict[str, Any]] = {}
+    for s in sels:
+        sid = s.get("id")
+        if sid is None:
+            sid = s.get("selectionId")
+        try:
+            by_id[int(sid)] = s
+        except (TypeError, ValueError):
+            continue
+
+    if mais_sid is not None and ate_sid is not None:
+        try:
+            s_mais = by_id.get(int(mais_sid)) or {}
+            s_ate = by_id.get(int(ate_sid)) or {}
+            p_mais = float(s_mais.get("impliedProb")) if s_mais.get("impliedProb") is not None else None
+            p_ate = float(s_ate.get("impliedProb")) if s_ate.get("impliedProb") is not None else None
+            if p_mais is not None and p_ate is not None and p_mais > 0 and p_ate > 0:
+                fr = p_mais / p_ate
+                return max(0.05, min(20.0, float(fr)))
+        except (TypeError, ValueError, ZeroDivisionError):
+            pass
+
+    ob = orderbook if isinstance(orderbook, dict) else {}
+    ob_sels = [s for s in (ob.get("selections") or []) if isinstance(s, dict)]
+    ob_by_id: dict[int, dict[str, Any]] = {}
+    for s in ob_sels:
+        sid = s.get("selectionId")
+        try:
+            ob_by_id[int(sid)] = s
+        except (TypeError, ValueError):
+            continue
+
+    def _book_pressure(sel: Optional[dict[str, Any]]) -> float:
+        if not isinstance(sel, dict):
+            return 0.0
+        bids = [x for x in (sel.get("bids") or []) if isinstance(x, dict)]
+        asks = [x for x in (sel.get("asks") or []) if isinstance(x, dict)]
+        acc = 0.0
+        for row in bids[:5]:
+            try:
+                acc += max(0.0, float(row.get("quantity") or row.get("amount") or 0.0))
+            except (TypeError, ValueError):
+                continue
+        for row in asks[:5]:
+            try:
+                acc += 0.35 * max(0.0, float(row.get("quantity") or row.get("amount") or 0.0))
+            except (TypeError, ValueError):
+                continue
+        return acc
+
+    try:
+        if mais_sid is None or ate_sid is None:
+            return None
+        p_mais = _book_pressure(ob_by_id.get(int(mais_sid)))
+        p_ate = _book_pressure(ob_by_id.get(int(ate_sid)))
+        if p_mais <= 0 or p_ate <= 0:
+            return None
+        fr = p_mais / p_ate
+        return max(0.05, min(20.0, float(fr)))
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+
+
+async def _calcular_fluxo_relativo_rua(
+    market_id: Optional[int],
+    opcao_mais_de_id: Optional[int],
+    opcao_ate_id: Optional[int],
+) -> Optional[float]:
+    if market_id is None or opcao_mais_de_id is None or opcao_ate_id is None:
+        return None
+    try:
+        async with aiohttp.ClientSession(timeout=REQUEST_TIMEOUT) as session:
+            m = await get_market(session, int(market_id))
+            _meta, ob = await get_orderbook_with_meta(session, int(market_id), limit=15)
+        return _fluxo_relativo_market_orderbook(
+            m,
+            ob,
+            int(opcao_mais_de_id),
+            int(opcao_ate_id),
+        )
+    except Exception:
+        logger.debug("falha ao calcular fluxo_relativo para mercado Rua %s", market_id, exc_info=True)
+        return None
 
 
 def _bonus_racha_tres_ultimas(rows: list[dict[str, Any]]) -> float:
@@ -904,6 +1006,13 @@ async def analisar_probabilidade_rua(
     rows = await db.listar_palpita_resultados(tipo_evento="rua", limite=lim)
     hist_txt = _historico_compacto(rows)
     fatores = _fatores_minimos_rua()
+    fr_live = await _calcular_fluxo_relativo_rua(
+        market_id_cache,
+        opcao_mais_de_id,
+        opcao_ate_id,
+    )
+    if fr_live is not None:
+        fatores["fluxo_relativo"] = round(float(fr_live), 4)
     base_fb = _fallback_estatistico(rows, mais_de_lim, ate_lim, fatores=fatores)
     base_fb["fatores_temporais"] = fatores
     m_ctx = resumo_indicadores_para_ia(fatores.get("indicadores_tecnicos") or {})

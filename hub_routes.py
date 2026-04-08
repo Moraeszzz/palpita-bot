@@ -551,3 +551,105 @@ async def hub_verificar_consistencia_dados():
         raise HTTPException(502, detail=str(e)) from e
 
 
+# ═══════════════════════════════════════════════════════════════════════════════
+# ENDPOINTS DO GERADOR DE SINAIS
+# ═══════════════════════════════════════════════════════════════════════════════
+
+@router.get("/sinal/rua")
+async def hub_sinal_rua(
+    market_id: Optional[int] = Query(None, description="ID do mercado (opcional)"),
+    mais_de: Optional[int] = Query(None, description="Limiar 'Mais de X'"),
+    ate: Optional[int] = Query(None, description="Limiar 'Até X'"),
+):
+    """
+    Gera sinal de entrada para mercado Rua.
+    
+    Retorna:
+    - sinal: "MAIS DE XX" | "ATÉ XX" | "NEUTRO - NÃO OPERAR"
+    - confianca: 0-100
+    - regra_aplicada: nome da regra de proteção (se houver)
+    - indicadores: detalhes de todos os indicadores técnicos
+    """
+    try:
+        from signal_generator import gerar_sinal_rua
+        
+        sinal = await gerar_sinal_rua(
+            market_id=market_id,
+            mais_de_lim=mais_de,
+            ate_lim=ate,
+        )
+        return sinal
+    except ImportError:
+        raise HTTPException(500, detail="Módulo signal_generator não disponível")
+    except Exception as e:
+        logger.exception("hub_sinal_rua")
+        raise HTTPException(500, detail=str(e)) from e
+
+
+@router.get("/sinal/backtest")
+async def hub_sinal_backtest(
+    limite: int = Query(200, ge=50, le=500, description="Número de eventos para backtest"),
+    tipo: str = Query("rua", description="Tipo de evento (rua, rodovia, bitcoin)"),
+):
+    """
+    Executa backtest das regras de proteção.
+    
+    Retorna métricas de performance:
+    - taxa_acerto_geral
+    - metricas_por_regra (acerto por cada regra de proteção)
+    - metricas_por_confianca (acerto por faixa de confiança)
+    """
+    try:
+        from signal_generator import backtest_sinais
+        
+        resultado = await backtest_sinais(limite=limite, tipo_evento=tipo)
+        return resultado
+    except ImportError:
+        raise HTTPException(500, detail="Módulo signal_generator não disponível")
+    except Exception as e:
+        logger.exception("hub_sinal_backtest")
+        raise HTTPException(500, detail=str(e)) from e
+
+
+@router.get("/sinal/indicadores")
+async def hub_sinal_indicadores(
+    limite_historico: int = Query(50, ge=10, le=100, description="Eventos para análise"),
+):
+    """
+    Retorna os indicadores técnicos atuais para Rua.
+    
+    Útil para debug e visualização dos indicadores.
+    """
+    try:
+        from rua_technical_indicators import calcular_ajuste_indicadores_rua
+        
+        rows = await db.listar_palpita_resultados(tipo_evento="rua", limite=limite_historico)
+        
+        if len(rows) < 5:
+            return {
+                "ok": False,
+                "erro": f"Histórico insuficiente ({len(rows)} eventos, mínimo 5)",
+            }
+        
+        # Extrair limiar do último evento
+        ultimo = rows[0]
+        import re
+        label = ultimo.get("opcao_mais_de_label") or ""
+        m = re.search(r"(\d+)", str(label))
+        limiar = int(m.group(1)) if m else 82
+        
+        resultado = calcular_ajuste_indicadores_rua(rows, limiar, limiar)
+        
+        return {
+            "ok": True,
+            "limiar": limiar,
+            "eventos_analisados": len(rows),
+            "resultado": resultado,
+        }
+    except ImportError:
+        raise HTTPException(500, detail="Módulo rua_technical_indicators não disponível")
+    except Exception as e:
+        logger.exception("hub_sinal_indicadores")
+        raise HTTPException(500, detail=str(e)) from e
+
+

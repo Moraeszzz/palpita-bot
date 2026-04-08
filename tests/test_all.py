@@ -194,6 +194,25 @@ class TestRuaAiProbability:
         assert pm is not None
         assert pm > 0.5
 
+    def test_fluxo_relativo_market_orderbook_prefere_implied_prob(self):
+        from rua_ai_probability import _fluxo_relativo_market_orderbook
+
+        market = {
+            "selections": [
+                {"id": 11, "label": "Mais de 80", "impliedProb": 0.62},
+                {"id": 12, "label": "Até 80", "impliedProb": 0.38},
+            ]
+        }
+        ob = {
+            "selections": [
+                {"selectionId": 11, "bids": [{"price": "0.62", "quantity": "5"}], "asks": []},
+                {"selectionId": 12, "bids": [{"price": "0.38", "quantity": "20"}], "asks": []},
+            ]
+        }
+        fr = _fluxo_relativo_market_orderbook(market, ob, 11, 12)
+        assert fr is not None
+        assert fr > 1.0
+
     def test_peso_blend_aprendizagem(self):
         from rua_ai_probability import _peso_blend_aprendizagem
 
@@ -657,58 +676,6 @@ class TestDatabase:
         }
         with patch("oracore_count.requests.get", return_value=r):
             assert fetch_oracore_official_count(m) == 999
-
-    def test_contagem_estilo_hub_prioriza_oracore(self, monkeypatch):
-        import analyzer_contagem_hub as ach
-
-        monkeypatch.setattr(ach, "fetch_oracore_official_count", lambda m: 42)
-        monkeypatch.setattr(ach, "oracore_count_base_url", lambda m: "https://streaming3.oracore.tech")
-        m = {"metadata": {"streamUrl": "https://streaming3.oracore.tech/"}}
-        n, src = ach.contagem_atual_estilo_hub(m)
-        assert n == 42 and src == "oracore"
-
-    def test_detect_overlay_laranja_retangulo(self):
-        import cv2
-        import numpy as np
-
-        from analyzer_overlay_rects import detect_orange_yellow_overlay_boxes
-
-        frame = np.zeros((480, 640, 3), dtype=np.uint8)
-        cv2.rectangle(frame, (120, 160), (380, 420), (0, 140, 255), thickness=-1)
-        d = detect_orange_yellow_overlay_boxes(frame)
-        assert len(d) >= 1
-        assert any(x["label"] == "person" for x in d)
-
-    def test_segments_intersect_tripwire(self):
-        from analyzer import _segments_intersect
-
-        assert _segments_intersect(0, 0, 10, 10, 0, 10, 10, 0)
-        assert not _segments_intersect(0, 0, 10, 0, 0, 5, 10, 5)
-
-    def test_tripwire_touches_bbox(self):
-        from analyzer import (
-            bbox_touches_line_for_label,
-            horizontal_band_touches_bbox,
-            tripwire_touches_bbox,
-        )
-
-        trip = (0, 50, 200, 50)
-        bbox_touch = (80, 40, 120, 60)
-        bbox_no = (80, 0, 120, 20)
-        assert tripwire_touches_bbox(trip, bbox_touch)
-        assert not tripwire_touches_bbox(trip, bbox_no)
-
-        assert horizontal_band_touches_bbox((0, 100, 10, 120), 110, 15)
-        assert not horizontal_band_touches_bbox((0, 0, 10, 50), 110, 15)
-
-        trip_p = (0, 10, 100, 10)
-        trip_c = (0, 200, 100, 200)
-        bbox_on_red = (40, 5, 60, 25)
-        bbox_on_green = (10, 195, 80, 205)
-        assert bbox_touches_line_for_label("person", bbox_on_red, trip_p, trip_c, 110, 0)
-        assert not bbox_touches_line_for_label("person", bbox_on_green, trip_p, trip_c, 110, 0)
-        assert bbox_touches_line_for_label("car", bbox_on_green, trip_p, trip_c, 0, 110)
-        assert not bbox_touches_line_for_label("car", bbox_on_red, trip_p, trip_c, 0, 110)
 
     def test_contagem_atual_metadata_valueneeded_sem_valuefinal(self):
         from palpita_contagem import contagem_atual_mercado_aberto

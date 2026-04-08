@@ -204,6 +204,18 @@ ENV_DEFAULTS: dict[str, str] = {
     "RUA_BLEND_PESO_HISTORICO_BASE": "0.40",
     "RUA_BLEND_PESO_HISTORICO_POR_AMOSTRA": "0.006",
     "RUA_BLEND_PESO_HISTORICO_MAX": "0.55",
+    # Pesos dos indicadores técnicos (soma ~1.0)
+    "RUA_IND_PESO_STREAK": "0.25",      # Sequências consecutivas (MAIS IMPORTANTE)
+    "RUA_IND_PESO_ZSCORE": "0.20",      # Detecção de outliers
+    "RUA_IND_PESO_RSI": "0.15",         # Índice de força relativa
+    "RUA_IND_PESO_MEDIAS": "0.12",      # Médias móveis
+    "RUA_IND_PESO_BOLLINGER": "0.10",   # Bandas de Bollinger
+    "RUA_IND_PESO_MOMENTUM": "0.08",    # Momentum/aceleração
+    "RUA_IND_PESO_DURACAO": "0.05",     # Correlação com duração
+    "RUA_IND_PESO_TAXA_NORM": "0.05",   # Taxa normalizada
+    # Gerador de sinais
+    "SIGNAL_CONFIANCA_MINIMA": "40",    # Confiança mínima para emitir sinal (0-100)
+    "SIGNAL_HISTORICO_LIMITE": "80",    # Eventos passados a analisar
     # Bitcoin
     "BITCOIN_INVERTER_SINAL": "0",
     "BITCOIN_NEUTRAL_MARGIN": "0.015",
