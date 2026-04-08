@@ -1,0 +1,2843 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BOT - PALPITA 1.0</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+:root {
+  --bg:#0c0f14; --card:#141920; --border:#2a3344; --accent:#3b82f6; --accent-dim:#2563eb;
+  --text:#e8eaef; --muted:#8b95a8; --ok:#22c55e; --warn:#eab308; --neg:#f87171;
+  --surface:#11161d; --thead:#1c2430;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-padding-top:72px}
+body{font-family:'Inter',system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5;padding:0 min(16px,2vw) 40px;padding-top:0}
+a{color:var(--accent)}
+header{max-width:min(1680px,100%);margin:0 auto 24px;text-align:center}
+h1{font-family:'Inter',system-ui,sans-serif;font-size:clamp(1.15rem,2.2vw,1.45rem);font-weight:700;letter-spacing:-.02em;color:var(--text)}
+h1 span{color:var(--accent)}
+.sub{color:var(--muted);font-size:13px;margin-top:10px;max-width:min(720px,96%);margin-left:auto;margin-right:auto}
+.grid{max-width:min(1200px,100%);margin:0 auto;display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:900px){.grid{grid-template-columns:repeat(3,1fr)}}
+.card{position:relative;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:20px 18px;display:flex;flex-direction:column;min-height:220px;transition:border-color .15s}
+.card:hover{border-color:#3d4d63}
+.card h2{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:8px;font-weight:600}
+.card .titulo{font-size:1.35rem;font-weight:700;margin-bottom:6px}
+.card .duracao{font-size:12px;color:var(--warn);font-family:'IBM Plex Mono',monospace;margin-bottom:12px}
+.card .pergunta{font-size:16px;color:var(--text);margin-bottom:16px;flex:1}
+.card button,.card .btn-open{width:100%;padding:11px 16px;border-radius:6px;border:1px solid var(--accent-dim);font-weight:600;cursor:pointer;font-size:13px;background:var(--accent);color:#fff}
+.card button:hover{background:var(--accent-dim);border-color:var(--accent)}
+.panel{max-width:min(720px,100%);margin:24px auto 0;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:20px;display:none}
+.panel.active{display:block}
+.panel h3{font-size:1.1rem;margin-bottom:6px}
+.panel .hint{font-size:12px;color:var(--muted);margin-bottom:16px}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+textarea,input[type=text]{width:100%;background:#0a0f18;border:1px solid var(--border);border-radius:10px;padding:12px 14px;color:var(--text);font-size:14px;font-family:inherit;margin-bottom:14px}
+textarea{min-height:120px;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.row button{flex:1;min-width:120px;padding:12px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--accent);cursor:pointer;font-weight:600}
+.row button.primary{background:var(--accent);color:#fff;border-color:var(--accent-dim)}
+.hub-msg{font-size:13px;margin-top:12px;padding:10px;border-radius:8px;display:none}
+.hub-msg.ok{display:block;background:rgba(0,230,118,.12);color:var(--ok);border:1px solid rgba(0,230,118,.3)}
+.hub-msg.err{display:block;background:rgba(255,82,82,.1);color:#ff8a80;border:1px solid rgba(255,82,82,.25)}
+.lista{margin-top:18px;max-height:280px;overflow-y:auto;border-top:1px solid var(--border);padding-top:14px}
+.lista-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.lista-hd span{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:600}
+.lista-item{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid rgba(36,48,68,.55)}
+.lista-item:last-child{border-bottom:none}
+.lista-item-body{flex:1;min-width:0;font-size:12px;color:var(--muted);line-height:1.45}
+.lista-item-body strong{color:var(--text);font-size:11px;font-family:'IBM Plex Mono',monospace}
+.lista-item-del{flex-shrink:0;width:36px;height:36px;border-radius:8px;border:1px solid var(--border);background:#0a0f18;color:#e57373;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:border-color .15s,background .15s}
+.lista-item-del:hover{border-color:rgba(255,82,82,.45);background:rgba(255,82,82,.1)}
+.item{font-size:12px;padding:10px;border-bottom:1px solid rgba(36,48,68,.6);color:var(--muted)}
+.item strong{color:var(--text);font-size:11px;font-family:'IBM Plex Mono',monospace}
+.badge-chroma{font-size:10px;padding:3px 8px;border-radius:4px;background:#1e293b;color:#a78bfa;border:1px solid #4c1d95;margin-left:8px;font-weight:600}
+.badge-live{font-size:10px;padding:3px 8px;border-radius:4px;background:#1e3a5f;color:#7dd3fc;margin-left:6px;vertical-align:middle}
+.card .meta-api{font-size:12px;color:var(--muted);margin-bottom:8px;font-family:'IBM Plex Mono',monospace}
+.card .meta-api strong{color:var(--warn)}
+.palpita-box{margin-top:14px;padding:14px;border-radius:12px;background:#0a0f18;border:1px solid var(--border);font-size:12px}
+.palpita-box h4{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:10px;font-weight:600}
+.palpita-box a.live{font-size:12px;display:inline-block;margin-bottom:10px}
+.ob-grid{display:grid;gap:14px;margin-top:10px}
+@media(min-width:700px){.ob-grid{grid-template-columns:1fr 1fr}}
+.ob-sel{border:1px solid rgba(36,48,68,.8);border-radius:10px;padding:10px}
+.ob-sel .sn{font-weight:600;color:var(--text);margin-bottom:6px;font-size:13px}
+.ob-sel .ip{color:var(--muted);font-size:11px;margin-bottom:8px}
+.ob-table{width:100%;font-size:11px;border-collapse:collapse;font-family:'IBM Plex Mono',monospace}
+.ob-table th{text-align:left;color:var(--muted);padding:4px 6px;border-bottom:1px solid var(--border)}
+.ob-table td{padding:4px 6px;border-bottom:1px solid rgba(36,48,68,.5)}
+.ob-hint{font-size:10px;color:var(--muted);margin-top:10px}
+.lbl-main{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+.lbl-sub{display:block;font-size:11px;color:var(--muted);opacity:.9;margin-bottom:8px;line-height:1.45}
+.snapshot-foot{font-size:11px;color:var(--muted);text-align:center;margin-top:20px}
+.snapshot-foot a{color:var(--accent)}
+.eventos-overview{max-width:min(1200px,100%);margin:0 auto 16px;display:grid;gap:10px;grid-template-columns:1fr}
+@media(min-width:900px){.eventos-overview{grid-template-columns:repeat(3,1fr)}}
+.ev-stat{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px 14px}
+.ev-stat .k{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700;margin-bottom:4px}
+.ev-stat .v{font-family:'IBM Plex Mono',monospace;font-size:15px;color:var(--text);font-weight:600}
+.ev-stat .subv{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.4}
+.sec-sql{max-width:min(1680px,100%);margin:0 auto;padding:0}
+.db-page-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+.db-page-head h2{font-family:'Inter',system-ui,sans-serif;font-size:1.125rem;font-weight:700;color:var(--text);letter-spacing:-.02em}
+.db-page-head .db-lead{max-width:min(900px,100%);font-size:12px;color:var(--muted);line-height:1.55;margin-top:6px}
+.db-page-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.db-last-sync{font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace}
+.db-global-err{font-size:13px;color:var(--neg);padding:10px 12px;border-radius:6px;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.25);margin-bottom:16px;display:none}
+.db-global-err.visible{display:block}
+.hub-subtabs{display:flex;gap:4px;margin-bottom:20px;flex-wrap:wrap;padding:4px;border-radius:6px;background:var(--surface);border:1px solid var(--border)}
+.hub-subtab{font-family:inherit;font-size:12px;font-weight:600;padding:8px 16px;border-radius:4px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;transition:color .12s,background .12s,border-color .12s}
+.hub-subtab:hover{color:var(--text);background:rgba(255,255,255,.03)}
+.hub-subtab.active{color:var(--text);border-color:var(--border);background:var(--card);border-left:3px solid var(--accent);padding-left:13px}
+.db-pane{display:none;padding:0 0 28px}
+.db-pane.active{display:block}
+.db-section{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:16px 18px;margin-bottom:16px}
+.db-danger-zone{margin-top:12px;padding:14px;border-radius:8px;border:1px solid rgba(248,113,113,.35);background:rgba(127,29,29,.12)}
+.db-danger-zone h4{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:#fca5a5;font-weight:700;margin-bottom:6px}
+.db-danger-zone p{font-size:12px;color:#f8d4d4;line-height:1.45;margin-bottom:10px}
+.btn-danger{padding:9px 14px;border-radius:6px;border:1px solid rgba(248,113,113,.45);background:#7f1d1d;color:#ffe4e6;font-weight:700;cursor:pointer}
+.btn-danger:hover{background:#991b1b}
+.danger-modal{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:center;justify-content:center;z-index:4000;padding:20px}
+.danger-modal.active{display:flex}
+.danger-modal-card{width:min(520px,100%);background:#121824;border:1px solid #334155;border-radius:10px;padding:18px}
+.danger-modal-card h3{margin:0 0 8px;font-size:18px;color:#ffe4e6}
+.danger-modal-card p{font-size:13px;color:#cbd5e1;line-height:1.5;margin-bottom:14px}
+.danger-modal-row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.danger-modal-row button{padding:9px 14px;border-radius:6px;border:1px solid var(--border);background:#0a0f18;color:var(--text);cursor:pointer;font-weight:600}
+.danger-modal-row .confirm{background:#7f1d1d;border-color:#dc2626;color:#ffe4e6}
+.db-section-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.db-section-title{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:700;margin-bottom:4px}
+.db-section-desc{font-size:12px;color:var(--muted);line-height:1.45}
+.db-rua-ai{margin-bottom:16px;padding:14px;border-radius:8px;background:#0d1218;border:1px solid var(--border)}
+.db-rua-ai .db-rua-ai-title{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:700;margin-bottom:8px}
+.db-rua-ai .db-rua-ai-desc{font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.45}
+.db-btn-ai{font-family:inherit;font-size:12px;font-weight:600;padding:8px 14px;border-radius:6px;border:1px solid var(--accent-dim);background:var(--accent);color:#fff;cursor:pointer}
+.db-btn-ai:hover{filter:brightness(1.06)}
+.db-btn-ai:disabled{opacity:.5;cursor:not-allowed}
+.db-rua-ai-out{margin-top:12px;font-size:12px;color:var(--text);line-height:1.55}
+.db-rua-ai-out .prob-row{display:flex;flex-wrap:wrap;gap:12px 20px;margin-bottom:8px}
+.db-rua-ai-out .prob-val{font-family:'IBM Plex Mono',monospace;font-weight:600;color:var(--warn)}
+.db-rua-ai-out .prob-meta{font-size:11px;color:var(--muted);margin-top:8px}
+.db-rua-ai-out .prob-hero{border:1px solid #334155;border-radius:8px;padding:12px 14px;background:rgba(59,130,246,.06);margin-bottom:12px}
+.db-rua-ai-out .prob-hero-kicker{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);font-weight:700;margin-bottom:6px}
+.db-rua-ai-out .prob-hero-lead{font-size:12px;color:var(--text);margin-bottom:10px;line-height:1.45}
+.db-rua-ai-out .prob-hero-list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}
+.db-rua-ai-out .prob-hero-list li{font-size:14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.db-rua-ai-out .prob-hero-pill{font-weight:600;color:var(--text)}
+.db-rua-ai-out .prob-sec-title{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;margin:14px 0 6px}
+.db-rua-ai-out .prob-analise-box{padding:10px 12px;border-radius:6px;background:var(--surface);border:1px solid var(--border);color:#c5d0e0;font-size:12px;line-height:1.5}
+.db-rua-ai-out .prob-detalhe{font-size:11px;color:var(--muted);margin-top:10px;padding-top:10px;border-top:1px dashed #334155}
+.db-rua-ai-out .prob-ind-wrap{margin-top:12px;padding-top:12px;border-top:1px dashed #334155}
+.db-rua-ai-out .prob-ind-grid{display:grid;gap:12px;grid-template-columns:1fr;margin-top:8px}
+@media(min-width:520px){.db-rua-ai-out .prob-ind-grid{grid-template-columns:1fr 1fr}}
+.db-rua-ai-out .prob-ind-card{border:1px solid var(--border);border-radius:8px;padding:12px 14px;background:#0a0f14}
+.db-rua-ai-out .prob-ind-card h4{margin:0 0 8px;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
+.db-rua-ai-out .prob-ind-num{font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:600;color:var(--text);line-height:1.2}
+.db-rua-ai-out .prob-ind-sub{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.45}
+.db-rua-ai-out .prob-badge{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:.03em}
+.db-rua-ai-out .prob-badge--fr-acima{background:rgba(34,197,94,.14);color:#4ade80;border:1px solid rgba(34,197,94,.4)}
+.db-rua-ai-out .prob-badge--fr-abaixo{background:rgba(248,113,113,.14);color:#fca5a5;border:1px solid rgba(248,113,113,.38)}
+.db-rua-ai-out .prob-badge--fr-neutro{background:#1e293b;color:#94a3b8;border:1px solid #334155}
+.db-rua-ai-out .prob-badge--pt-alta{background:rgba(59,130,246,.15);color:#93c5fd;border:1px solid rgba(59,130,246,.35)}
+.db-rua-ai-out .prob-badge--pt-baixa{background:rgba(251,191,36,.12);color:#fcd34d;border:1px solid rgba(251,191,36,.3)}
+.db-rua-ai-out .prob-badge--pt-neutro{background:#1e293b;color:#94a3b8;border:1px solid #334155}
+.db-rua-ai-out .prob-ind-serie{margin-top:12px;font-size:11px;color:var(--muted);padding:10px 12px;border-radius:6px;background:var(--surface);border:1px solid var(--border)}
+.db-rua-ai-out .prob-ind-serie strong{color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:11px}
+.db-rua-ai-out .prob-rua-kv-wrap{margin-top:10px}
+.db-rua-ai-out .prob-rua-kv{display:grid;gap:6px;font-size:11px}
+.db-rua-ai-out .prob-rua-kv-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px;align-items:start;padding:8px 10px;border-radius:6px;background:var(--surface);border:1px solid var(--border)}
+.db-rua-ai-out .prob-rua-kv-row span{color:var(--muted);line-height:1.35}
+.db-rua-ai-out .prob-rua-kv-row code{display:block;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text);text-align:right;white-space:pre-wrap;word-break:break-word;line-height:1.35}
+.db-rua-ai-out .prob-rua-kv-note{font-size:10px;color:var(--muted);margin:0 0 10px;line-height:1.45}
+.db-rua-ai-out .prob-ind-details{margin-top:10px;border:1px solid var(--border);border-radius:8px;background:#0a0f14;overflow:hidden}
+.db-rua-ai-out .prob-ind-details > summary{cursor:pointer;list-style:none;padding:10px 12px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);user-select:none;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.db-rua-ai-out .prob-ind-details > summary::-webkit-details-marker{display:none}
+.db-rua-ai-out .prob-ind-details > summary .prob-ind-sum-line{font-family:'IBM Plex Mono',monospace;font-weight:600;color:var(--text);font-size:10px;text-transform:none;letter-spacing:0;max-width:min(100%,520px);text-align:right;line-height:1.35}
+.db-rua-ai-out .prob-ind-details .prob-ind-compact-inner{padding:0 12px 12px}
+.db-rua-ai-out .prob-ind-compact{display:flex;flex-wrap:wrap;gap:6px}
+.db-rua-ai-out .prob-ind-chip{display:inline-block;font-size:10px;font-family:'IBM Plex Mono',monospace;padding:5px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:#c5d0e0;line-height:1.35;max-width:100%;word-break:break-word}
+.db-rua-stats{display:grid;gap:8px;grid-template-columns:1fr;margin-bottom:12px}
+@media(min-width:640px){.db-rua-stats{grid-template-columns:repeat(3,1fr)}}
+.db-rua-stat{padding:10px 12px;border-radius:8px;background:#0a0f14;border:1px solid var(--border);font-size:11px;color:var(--muted);line-height:1.45}
+.db-rua-stat strong{display:block;font-size:12px;color:var(--text);margin-bottom:4px;font-weight:700}
+.db-rua-stat .db-rua-stat-line{font-family:'IBM Plex Mono',monospace;color:#94a3b8}
+.db-acerto{display:inline-block;padding:3px 10px;border-radius:4px;font-size:11px;font-weight:700;letter-spacing:.04em}
+.db-acerto--sim{background:rgba(34,197,94,.18);color:#4ade80;border:1px solid rgba(34,197,94,.45)}
+.db-acerto--nao{background:rgba(248,113,113,.16);color:#fca5a5;border:1px solid rgba(248,113,113,.42)}
+.db-acerto--ind{color:#94a3b8;font-weight:600}
+.db-badge{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;padding:5px 10px;border-radius:4px;white-space:nowrap}
+.db-badge--sql{background:#1e293b;color:#94a3b8;border:1px solid #334155}
+.db-badge--chroma{background:#1e293b;color:#a78bfa;border:1px solid #4c1d95}
+.db-toolbar{display:grid;gap:12px;margin-bottom:14px}
+@media(min-width:640px){.db-toolbar{grid-template-columns:1fr auto;align-items:end}}
+.db-field{display:flex;flex-direction:column;gap:6px}
+.db-field-label{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:600}
+.db-input{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:9px 12px;color:var(--text);font-size:13px;font-family:inherit;transition:border-color .15s}
+.db-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(59,130,246,.15)}
+.db-input::placeholder{color:#4a5568}
+.db-filter-meta{font-size:11px;color:var(--muted);text-align:right;padding-top:4px}
+.db-table-shell{border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--surface)}
+.db-table-scroll{overflow-x:auto;max-height:min(60vh,520px);overflow-y:auto}
+.tbl-res{width:100%;font-size:12px;border-collapse:separate;border-spacing:0;font-family:'Inter',system-ui,sans-serif}
+.tbl-res thead th{position:sticky;top:0;z-index:1;background:var(--thead);padding:9px 10px;text-align:left;font-weight:600;color:#94a3b8;border-bottom:1px solid var(--border);white-space:nowrap;font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.tbl-res tbody td{padding:8px 10px;text-align:left;border-bottom:1px solid #252d3a;vertical-align:top;color:var(--text);line-height:1.35}
+.tbl-res tbody tr:hover td{background:#1a222d}
+.tbl-res tbody tr:nth-child(even) td{background:rgba(0,0,0,.12)}
+.tbl-res tbody tr:nth-child(even):hover td{background:#1e2733}
+.tbl-res tbody tr:last-child td{border-bottom:none}
+.tbl-res tbody tr.row-mercado-aberto td{background:rgba(59,130,246,.07)}
+.tbl-res .cell-muted{color:var(--muted);font-size:11px}
+.tbl-res .cell-strong{font-weight:600;color:var(--text)}
+.tbl-res .cell-res-mais{color:var(--ok);font-weight:600}
+.tbl-res .cell-res-ate{color:var(--neg);font-weight:600}
+.tbl-res .cell-num{font-variant-numeric:tabular-nums;font-family:'IBM Plex Mono',monospace;font-size:11px}
+.tbl-res .cell-dt{font-family:'IBM Plex Mono',monospace;font-size:11px}
+.tbl-res .cell-stack .cell-line2{font-size:10px;color:var(--muted);margin-top:2px;font-family:'IBM Plex Mono',monospace}
+.db-empty{padding:28px 16px;text-align:center;border:1px dashed var(--border);border-radius:6px;background:var(--surface)}
+.db-empty-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px}
+.db-empty-sub{font-size:12px;color:var(--muted);max-width:400px;margin:0 auto;line-height:1.5}
+.db-error{padding:14px 16px;border-radius:10px;background:rgba(255,82,82,.08);border:1px solid rgba(255,82,82,.2);color:#ff8a80;font-size:13px}
+.db-chroma-list{display:flex;flex-direction:column;gap:10px;max-height:min(48vh,400px);overflow-y:auto;padding:4px 2px 4px 0}
+.db-chroma-card{border:1px solid var(--border);border-radius:6px;padding:12px 14px;background:var(--surface);transition:border-color .15s}
+.db-chroma-card:hover{border-color:#475569}
+.db-chroma-card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.db-chroma-head-left{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-width:0;flex:1}
+.db-chroma-del{width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:#0a0f18;color:#e57373;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:border-color .15s,background .15s}
+.db-chroma-del:hover{border-color:rgba(255,82,82,.45);background:rgba(255,82,82,.1)}
+.db-chroma-id{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent);font-weight:600;letter-spacing:.02em}
+.db-chroma-ts{font-size:11px;color:var(--muted)}
+.db-chroma-tag{display:inline-block;font-size:11px;font-weight:600;padding:4px 10px;border-radius:6px;background:rgba(0,230,118,.1);color:var(--ok);border:1px solid rgba(0,230,118,.22);margin-bottom:8px}
+.db-chroma-body{font-size:13px;color:#c5d0e0;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.db-chroma-more{margin-top:10px;font-size:12px;font-weight:600;color:var(--accent);background:none;border:none;cursor:pointer;padding:0;font-family:inherit}
+.db-chroma-more:hover{text-decoration:underline}
+.db-loading{padding:28px;text-align:center;color:var(--muted);font-size:13px}
+.db-loading::after{content:'';display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;background:var(--accent);animation:db-pulse 1s ease-in-out infinite;vertical-align:middle}
+@keyframes db-pulse{0%,100%{opacity:.35;transform:scale(.85)}50%{opacity:1;transform:scale(1)}}
+.hub-main-tabs{
+  position:sticky;top:0;z-index:500;
+  max-width:none;width:100%;margin:0 0 20px;
+  display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;
+  padding:12px min(16px,2vw) 14px;
+  background:rgba(12,15,20,.94);
+  backdrop-filter:saturate(1.2) blur(10px);
+  -webkit-backdrop-filter:saturate(1.2) blur(10px);
+  border-bottom:1px solid var(--border);
+  box-shadow:0 4px 20px rgba(0,0,0,.35);
+}
+.hub-tab{font-family:inherit;font-size:13px;font-weight:600;padding:9px 20px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer;transition:border-color .15s,color .15s,background .15s;text-decoration:none;display:inline-block}
+.hub-tab:hover{color:var(--text);border-color:#475569}
+.hub-tab.active{background:var(--card);color:var(--text);border-color:var(--accent);border-left-width:3px;padding-left:17px}
+.hub-tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hub-page-inner{max-width:min(1680px,100%);margin:0 auto;padding:16px min(16px,2vw) 0}
+.hub-view-hidden{display:none!important}
+.hub-banco-wrap{max-width:min(1680px,100%);margin:12px auto 0;padding-bottom:20px}
+.hub-rua-stats-header{max-width:min(1680px,100%);margin:0 auto 16px;padding:12px 16px;border-radius:8px;border:1px solid var(--border);background:rgba(59,130,246,.06)}
+.hub-rua-stats-header .hub-rua-stats-h-title{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:700;margin-bottom:10px}
+.hub-rua-stats-header[hidden]{display:none!important}
+.db-rua-ai-out .prob-entrada{border:1px solid var(--accent);border-radius:8px;padding:12px 14px;margin-bottom:14px;background:rgba(59,130,246,.1)}
+.db-rua-ai-out .prob-entrada-kicker{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);font-weight:800;margin-bottom:6px}
+.db-rua-ai-out .prob-entrada-body{font-size:18px;font-weight:700;color:var(--text);line-height:1.35}
+.hub-config-wrap{max-width:min(920px,100%);margin:12px auto 0;padding:0 16px 28px}
+.hub-config-wrap h2{font-size:1.35rem;margin:0 0 8px}
+.hub-config-lead{color:var(--muted);font-size:14px;margin:0 0 18px;line-height:1.55}
+.btn-consistencia{font-family:inherit;font-size:14px;font-weight:700;padding:12px 22px;border-radius:8px;border:1px solid var(--accent-dim);background:var(--accent);color:#fff;cursor:pointer}
+.btn-consistencia:hover{filter:brightness(1.06)}
+.btn-consistencia:disabled{opacity:.55;cursor:not-allowed}
+.consistencia-out{white-space:pre-wrap;font-size:14px;line-height:1.58;color:var(--text);background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px 20px;margin-top:14px;min-height:72px}
+.consistencia-status{font-size:12px;color:var(--muted);margin-top:10px}
+</style>
+</head>
+<body>
+<nav class="hub-main-tabs" aria-label="Navegação principal">
+  <a href="/eventos" class="hub-tab active" data-hub-main="eventos" id="tab-main-eventos">Eventos</a>
+  <a href="/dados" class="hub-tab" data-hub-main="banco" id="tab-main-banco">Banco de dados</a>
+  <a href="/simulacao" class="hub-tab" data-hub-main="simulacao" id="tab-main-simulacao">Simulação</a>
+  <a href="/configuracoes" class="hub-tab" data-hub-main="config" id="tab-main-config">Configurações</a>
+</nav>
+
+<div class="hub-page-inner">
+<header id="hub-top-status">
+  <h1><span>bot palpita 1.0</span> — eventos principais</h1>
+  <p class="sub">Mercados <strong>Rua / Bitcoin / Rodovia</strong> vêm da API pública <a href="https://app.palpita.io/api/v1/markets" target="_blank" rel="noopener">Palpita</a> (lista + detalhe + <a href="https://app.palpita.io/docs#tag/public/GET/orderbook" target="_blank" rel="noopener">orderbook</a>). Cada rodada <strong>RESOLVED</strong> é gravada em SQLite (<code>data/previsao_bot.db</code> · tabela <code>palpita_resultado_rodada</code>). Notas ChromaDB em <code>data/chroma_db/</code>.</p>
+  <p class="sub" id="chroma-status"></p>
+  <p class="sub" id="snapshot-status"></p>
+</header>
+
+<div id="hub-rua-stats-header" class="hub-rua-stats-header" aria-live="polite" hidden></div>
+
+<div id="view-eventos" class="hub-view">
+<div class="eventos-overview" id="eventos-overview">
+  <div class="ev-stat">
+    <div class="k">Mercados abertos</div>
+    <div class="v" id="ev-open-count">—</div>
+    <div class="subv">Rua / Rodovia / Bitcoin detectados na Palpita</div>
+  </div>
+  <div class="ev-stat">
+    <div class="k">IDs atuais</div>
+    <div class="v" id="ev-open-ids">—</div>
+    <div class="subv">Atualiza automaticamente sem F5</div>
+  </div>
+  <div class="ev-stat">
+    <div class="k">Próximo fechamento</div>
+    <div class="v" id="ev-next-close">—</div>
+    <div class="subv">Horário em BRT (São Paulo)</div>
+  </div>
+</div>
+<div class="grid" id="cards"></div>
+
+<div class="panel" id="panel-rua" data-tipo="rua"></div>
+<div class="panel" id="panel-bitcoin" data-tipo="bitcoin"></div>
+<div class="panel" id="panel-rodovia" data-tipo="rodovia"></div>
+<p class="snapshot-foot" id="snapshot-foot"></p>
+</div>
+
+<div id="view-banco" class="hub-view hub-view-hidden" aria-labelledby="tab-main-banco">
+  <div class="hub-banco-wrap sec-sql">
+    <div class="db-page-head">
+      <div>
+        <h2>Banco de dados</h2>
+        <p class="db-lead"><strong>SQLite</strong> — histórico oficial de rodadas <code>RESOLVED</code> (<code>palpita_resultado_rodada</code>). <strong>ChromaDB</strong> — suas notas e etiquetas salvas no hub (pesquisa semântica). Escolha o tipo abaixo; use os filtros para reduzir ruído. A tela atualiza em segundo plano enquanto você estiver aqui.</p>
+      </div>
+      <div class="db-page-actions">
+        <span class="db-last-sync" id="db-last-sync" aria-live="polite">—</span>
+      </div>
+    </div>
+    <div id="db-global-err" class="db-global-err" role="alert"></div>
+    <div class="hub-subtabs" role="tablist" aria-label="Tipo de evento">
+      <button type="button" class="hub-subtab active" role="tab" data-db-tipo="rua" aria-selected="true">Rua</button>
+      <button type="button" class="hub-subtab" role="tab" data-db-tipo="rodovia" aria-selected="false">Rodovia</button>
+      <button type="button" class="hub-subtab" role="tab" data-db-tipo="bitcoin" aria-selected="false">Bitcoin</button>
+    </div>
+    <div id="db-pane-rua" class="db-pane active" role="tabpanel" data-pane="rua" data-tipo-label="Rua">
+      <div class="db-section db-section--sql">
+        <div class="db-section-head">
+          <div>
+            <div class="db-section-title">Resultados oficiais</div>
+          </div>
+          <span class="db-badge db-badge--sql" id="db-count-sql-rua">—</span>
+        </div>
+        <div class="db-rua-ai" id="db-rua-ai-panel">
+          <div class="db-rua-ai-title">Probabilidade — rodada atual (IA + aprendizagem)</div>
+          <div class="db-rua-ai-out" id="db-rua-ai-out"><span style="color:var(--muted)">Carregando análise…</span></div>
+        </div>
+        <div class="db-toolbar">
+          <label class="db-field">
+            <span class="db-field-label">Filtrar linhas</span>
+            <input type="search" class="db-input db-filter-sql" id="db-filter-sql-rua" data-tipo="rua" placeholder="Mercado #, resultado, opções, contagem, datas…" autocomplete="off" aria-label="Filtrar resultados SQLite Rua">
+          </label>
+          <div class="db-filter-meta" id="db-meta-sql-rua"></div>
+        </div>
+        <div class="db-table-shell">
+          <div class="db-table-scroll">
+            <div class="db-sql-wrap" id="db-sql-rua"><div class="db-loading">Carregando</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="db-section db-section--chroma">
+        <div class="db-section-head">
+          <div>
+            <div class="db-section-title">Notas vetoriais</div>
+            <p class="db-section-desc">Texto livre e etiquetas que você salvou no hub — indexadas para busca semântica (não vêm da Palpita).</p>
+          </div>
+          <span class="db-badge db-badge--chroma" id="db-count-chroma-rua">—</span>
+        </div>
+        <div class="db-toolbar">
+          <label class="db-field">
+            <span class="db-field-label">Filtrar notas</span>
+            <input type="search" class="db-input db-filter-chroma" id="db-filter-chroma-rua" data-tipo="rua" placeholder="Palavras no texto, ID ou etiqueta…" autocomplete="off" aria-label="Filtrar notas Chroma Rua">
+          </label>
+          <div class="db-filter-meta" id="db-meta-chroma-rua"></div>
+        </div>
+        <div class="db-chroma-list" id="db-chroma-rua"><div class="db-loading">Carregando</div></div>
+      </div>
+      <div class="db-danger-zone">
+        <h4>Zona de risco — Rua</h4>
+        <p>Apaga quase todos os dados da Rua (SQLite + Chroma). <strong>Mantém-se</strong> o registro oficial mais recente em SQLite e a nota Chroma mais recente, para o hub não ficar sem referência.</p>
+        <button type="button" class="btn-danger btn-reset-db" data-reset-tipo="rua">Apagar todas as informações da Rua</button>
+      </div>
+    </div>
+    <div id="db-pane-bitcoin" class="db-pane" role="tabpanel" data-pane="bitcoin" data-tipo-label="Bitcoin">
+      <div class="db-section db-section--sql">
+        <div class="db-section-head">
+          <div>
+            <div class="db-section-title">Resultados oficiais</div>
+            <p class="db-section-desc">Grade analítica (SQLite): rodadas <code>RESOLVED</code> registradas pelo watcher a partir da API pública Palpita.</p>
+          </div>
+          <span class="db-badge db-badge--sql" id="db-count-sql-bitcoin">—</span>
+        </div>
+        <div class="db-rua-ai" id="db-bitcoin-ai-panel">
+          <div class="db-rua-ai-title">Probabilidade — rodada atual (IA + aprendizagem)</div>
+          <div class="db-rua-ai-out" id="db-bitcoin-ai-out"><span style="color:var(--muted)">Carregando análise…</span></div>
+        </div>
+        <div class="db-toolbar">
+          <label class="db-field">
+            <span class="db-field-label">Filtrar linhas</span>
+            <input type="search" class="db-input db-filter-sql" id="db-filter-sql-bitcoin" data-tipo="bitcoin" placeholder="Mercado #, resultado, opções, contagem, datas…" autocomplete="off" aria-label="Filtrar resultados SQLite Bitcoin">
+          </label>
+          <div class="db-filter-meta" id="db-meta-sql-bitcoin"></div>
+        </div>
+        <div class="db-table-shell">
+          <div class="db-table-scroll">
+            <div class="db-sql-wrap" id="db-sql-bitcoin"><div class="db-loading">Carregando</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="db-section db-section--chroma">
+        <div class="db-section-head">
+          <div>
+            <div class="db-section-title">Notas vetoriais</div>
+            <p class="db-section-desc">Texto livre e etiquetas que você salvou no hub — indexadas para busca semântica (não vêm da Palpita).</p>
+          </div>
+          <span class="db-badge db-badge--chroma" id="db-count-chroma-bitcoin">—</span>
+        </div>
+        <div class="db-toolbar">
+          <label class="db-field">
+            <span class="db-field-label">Filtrar notas</span>
+            <input type="search" class="db-input db-filter-chroma" id="db-filter-chroma-bitcoin" data-tipo="bitcoin" placeholder="Palavras no texto, ID ou etiqueta…" autocomplete="off" aria-label="Filtrar notas Chroma Bitcoin">
+          </label>
+          <div class="db-filter-meta" id="db-meta-chroma-bitcoin"></div>
+        </div>
+        <div class="db-chroma-list" id="db-chroma-bitcoin"><div class="db-loading">Carregando</div></div>
+      </div>
+      <div class="db-danger-zone">
+        <h4>Zona de risco — Bitcoin</h4>
+        <p>Apaga quase todos os dados de Bitcoin (SQLite + Chroma). <strong>Mantém-se</strong> o registro oficial mais recente e a nota Chroma mais recente.</p>
+        <button type="button" class="btn-danger btn-reset-db" data-reset-tipo="bitcoin">Apagar todas as informações de Bitcoin</button>
+      </div>
+    </div>
+    <div id="db-pane-rodovia" class="db-pane" role="tabpanel" data-pane="rodovia" data-tipo-label="Rodovia">
+      <div class="db-section db-section--sql">
+        <div class="db-section-head">
+          <div>
+            <div class="db-section-title">Resultados oficiais</div>
+          </div>
+          <span class="db-badge db-badge--sql" id="db-count-sql-rodovia">—</span>
+        </div>
+        <div class="db-rua-ai" id="db-rodovia-ai-panel">
+          <div class="db-rua-ai-title">Probabilidade — rodada atual (IA + aprendizagem)</div>
+          <div class="db-rua-ai-out" id="db-rodovia-ai-out"><span style="color:var(--muted)">Carregando análise…</span></div>
+        </div>
+        <div class="hub-subtabs" id="rodovia-subtabs" role="tablist" aria-label="Rodovias"></div>
+        <div class="db-toolbar">
+          <label class="db-field">
+            <span class="db-field-label">Filtrar linhas</span>
+            <input type="search" class="db-input db-filter-sql" id="db-filter-sql-rodovia" data-tipo="rodovia" placeholder="Mercado #, resultado, opções, contagem, datas…" autocomplete="off" aria-label="Filtrar resultados SQLite Rodovia">
+          </label>
+          <div class="db-filter-meta" id="db-meta-sql-rodovia"></div>
+        </div>
+        <div class="db-table-shell">
+          <div class="db-table-scroll">
+            <div class="db-sql-wrap" id="db-sql-rodovia"><div class="db-loading">Carregando</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="db-section db-section--chroma">
+        <div class="db-section-head">
+          <div>
+            <div class="db-section-title">Notas vetoriais</div>
+            <p class="db-section-desc">Texto livre e etiquetas que você salvou no hub — indexadas para busca semântica (não vêm da Palpita).</p>
+          </div>
+          <span class="db-badge db-badge--chroma" id="db-count-chroma-rodovia">—</span>
+        </div>
+        <div class="db-toolbar">
+          <label class="db-field">
+            <span class="db-field-label">Filtrar notas</span>
+            <input type="search" class="db-input db-filter-chroma" id="db-filter-chroma-rodovia" data-tipo="rodovia" placeholder="Palavras no texto, ID ou etiqueta…" autocomplete="off" aria-label="Filtrar notas Chroma Rodovia">
+          </label>
+          <div class="db-filter-meta" id="db-meta-chroma-rodovia"></div>
+        </div>
+        <div class="db-chroma-list" id="db-chroma-rodovia"><div class="db-loading">Carregando</div></div>
+      </div>
+      <div class="db-danger-zone">
+        <h4>Zona de risco — Rodovia</h4>
+        <p>Apaga quase todos os dados de Rodovia (SQLite + Chroma). <strong>Mantém-se</strong> o registro oficial mais recente e a nota Chroma mais recente.</p>
+        <button type="button" class="btn-danger btn-reset-db" data-reset-tipo="rodovia">Apagar todas as informações de Rodovia</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="view-simulacao" class="hub-view hub-view-hidden" aria-labelledby="tab-main-simulacao">
+  <div class="hub-config-wrap">
+    <h2>Simulação — laboratório offline</h2>
+    <p class="hub-config-lead">
+      <strong>Seguro:</strong> não muda produção, não altera <code>.env</code> e não grava nada.
+      <strong>O que faz:</strong> testa parâmetros já existentes no <code>config.py</code>/<code>.env</code> com dados passados.
+      <strong>O que você vê:</strong> taxa atual, melhor teste e sugestão prática.
+    </p>
+    <div class="row" style="margin-bottom:14px;align-items:flex-end;flex-wrap:wrap;gap:12px">
+      <label class="db-field" style="flex:0 0 auto;min-width:200px">
+        <span class="db-field-label">Mercado a simular</span>
+        <select class="db-input" id="sim-mercado-lab" style="max-width:220px" aria-label="Mercado do laboratório offline">
+          <option value="">Todos (Rua, Rodovia e Bitcoin)</option>
+          <option value="rua">Rua</option>
+          <option value="rodovia">Rodovia</option>
+          <option value="bitcoin">Bitcoin</option>
+        </select>
+      </label>
+      <label class="db-field" style="flex:0 0 auto;min-width:200px">
+        <span class="db-field-label">Máx. linhas no histórico resolvido</span>
+        <input type="number" class="db-input" id="sim-limite-tipo" min="50" max="800" value="350" style="max-width:120px">
+      </label>
+      <button type="button" class="btn-consistencia" id="btn-simulacao-lab">Executar laboratório</button>
+    </div>
+    <div id="sim-aprendizagem-status" class="consistencia-status" aria-live="polite"></div>
+    <div id="sim-aprendizagem-out" class="consistencia-out">Clique em «Executar laboratório». Pode levar alguns segundos.</div>
+  </div>
+</div>
+
+<div id="view-config" class="hub-view hub-view-hidden" aria-labelledby="tab-main-config">
+  <div class="hub-config-wrap">
+    <h2>Configurações</h2>
+    <p class="hub-config-lead">
+      Ferramentas de verificação. O botão abaixo envia um pedido à <strong>IA local</strong> do seu servidor (modelo no <code>.env</code>)
+      para gerar uma leitura breve sobre a <strong>consistência dos dados salvos</strong>, com segmentação por
+      <strong>Rua</strong>, <strong>Rodovia</strong> e <strong>Bitcoin</strong> (últimas rodadas no SQLite).
+    </p>
+    <button type="button" class="btn-consistencia" id="btn-verificar-consistencia">Verificar consistência de dados</button>
+    <div id="consistencia-status" class="consistencia-status" aria-live="polite"></div>
+    <div id="consistencia-out" class="consistencia-out">Clique no botão acima para carregar a análise.</div>
+  </div>
+</div>
+
+</div><!-- .hub-page-inner -->
+
+<div class="danger-modal" id="rua-reset-modal" role="dialog" aria-modal="true" aria-labelledby="rua-reset-title" hidden>
+  <div class="danger-modal-card">
+    <h3 id="rua-reset-title">Apagar todos os dados da Rua?</h3>
+    <p id="rua-reset-desc">Serão removidos resultados oficiais, análises de IA da Rua, histórico/fatores da Rua e notas vetoriais da Rua. Esta ação não pode ser desfeita.</p>
+    <div class="danger-modal-row">
+      <button type="button" id="rua-reset-cancel">Cancelar</button>
+      <button type="button" class="confirm" id="rua-reset-confirm">Apagar tudo agora</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  /** Intervalo no browser (cartões Palpita). Opcional: window.HUB_REFRESH_MS antes deste bloco. Mínimo 500 ms. */
+  var HUB_REFRESH_MS = Math.max(500, Number(window.HUB_REFRESH_MS) || 1500);
+  /** Intervalo base da aba /dados (SQLite/Chroma); o loop adaptativo usa ~400 ms com /dados visível. */
+  var DB_REFRESH_MS = Math.max(450, Number(window.DB_REFRESH_MS) || 900);
+  var SNAPSHOT_FETCH_MS = Math.max(8000, Number(window.HUB_SNAPSHOT_FETCH_MS) || 25000);
+
+  var eventos = [];
+  var snapshotTimer = null;
+  var resultadosTimer = null;
+  var snapshotBusy = false;
+  var resultadosBusy = false;
+  var resetTipoSelecionado = 'rua';
+  var DB_TIPOS = ['rua', 'rodovia', 'bitcoin'];
+  var hubDbCache = {
+    sqlAll: [],
+    chroma: { rua: [], bitcoin: [], rodovia: [] },
+    chromaErr: { rua: null, bitcoin: null, rodovia: null },
+    snapshotEvento: {},
+    openMarketByTipo: {},
+    estatisticasAnaliseRua: null,
+    analiseMercadoAbertoRua: null,
+    estatisticasAnaliseRodovia: null,
+    estatisticasAnaliseBitcoin: null,
+  };
+
+  /** Mercado Rua para o qual `/probabilidade-proximo` já devolveu dados; evita re-fetch e o painel «piscar» a cada poll. */
+  var lastRuaProbLoadedMarketId = null;
+  var ruaProbabilidadeInflight = false;
+  var lastRuaAiPanelHtml = '';
+  var rodoviaProbabilidadeInflight = false;
+  var lastRodoviaProbLoadedMarketId = null;
+  var lastRodoviaAiPanelHtml = '';
+  var lastRodoviaAiLocalAtual = '';
+  var rodoviaAiRetryBlockedUntil = 0;
+  var rodoviaAiLastStableMsg = '';
+  var selectedRodoviaLocal = '';
+  var rodoviaLocaisTempoReal = [];
+  var bitcoinProbabilidadeInflight = false;
+  var lastBitcoinProbLoadedMarketId = null;
+  var lastBitcoinAiPanelHtml = '';
+  var lastSnapshotOpenIdsByTipo = { rua: null, rodovia: null, bitcoin: null };
+
+  function isBancoViewVisible() {
+    var v = document.getElementById('view-banco');
+    return v && !v.classList.contains('hub-view-hidden');
+  }
+
+  function isConfigViewVisible() {
+    var v = document.getElementById('view-config');
+    return v && !v.classList.contains('hub-view-hidden');
+  }
+
+  function isSimulacaoViewVisible() {
+    var v = document.getElementById('view-simulacao');
+    return v && !v.classList.contains('hub-view-hidden');
+  }
+
+  function isRuaProbabilidadePaneActive() {
+    var pr = document.getElementById('db-pane-rua');
+    return !!(pr && pr.classList.contains('active') && isBancoViewVisible());
+  }
+
+  function isBitcoinProbabilidadePaneActive() {
+    var pb = document.getElementById('db-pane-bitcoin');
+    return !!(pb && pb.classList.contains('active') && isBancoViewVisible());
+  }
+
+  function el(tag, cls, html) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+
+  function fmtIso(iso) {
+    if (!iso) return '—';
+    try {
+      return new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    } catch (e) { return iso; }
+  }
+
+  function rowQty(row) {
+    if (!row || typeof row !== 'object') return '';
+    return row.quantity != null ? row.quantity : (row.amount != null ? row.amount : '');
+  }
+
+  function renderPalpitaBlock(ev) {
+    var pb = ev.palpita;
+    if (!pb || !pb.mercado) {
+      var miss = el('div', 'palpita-box');
+      miss.innerHTML = '<h4>Palpita (ao vivo)</h4><p style="color:#ff8a80">Sem dados da API neste momento. Verifique a rede ou se o mercado está OPEN na listagem.</p>';
+      return miss;
+    }
+    var m = pb.mercado;
+    var box = el('div', 'palpita-box');
+    var h4 = el('h4', null, 'Dados ao vivo — Palpita');
+    box.appendChild(h4);
+    var link = el('a', 'live', 'Abrir no Palpita →');
+    link.href = pb.live_url || '#';
+    link.target = '_blank';
+    link.rel = 'noopener';
+    box.appendChild(link);
+    var meta = el('div', null, '');
+    meta.style.cssText = 'font-size:12px;color:var(--muted);line-height:1.6';
+    var cntLine = '';
+    if (pb.contagem_atual != null && pb.contagem_atual !== '') {
+      var fonteLabel = pb.contagem_atual_fonte === 'live_page'
+        ? 'página live (fallback quando o JSON não traz o número)'
+        : 'API <code>GET /markets/{id}</code>';
+      cntLine = '<br><strong>Contagem atual</strong> (' + fonteLabel + '): ' +
+        '<span style="color:var(--warn);font-family:IBM Plex Mono,monospace;font-weight:700">' +
+        escapeHtml(String(pb.contagem_atual)) + '</span>';
+    } else {
+      cntLine = '<br><span style="color:var(--muted)" title="Por padrão só API (countHistory, etc.). Scrape da página live para contagem só se PALPITA_SNAPSHOT_SCRAPE=1. valueFinal usa fluxo PALPITA_VALUEFINAL_* (separado).">Contagem atual: <em>não disponível</em> neste momento</span>';
+    }
+    meta.innerHTML =
+      '<strong style="color:var(--text)">Mercado #' + escapeHtml(String(pb.market_id)) + '</strong><br>' +
+      'Slug: <code style="font-size:11px">' + escapeHtml(m.slug || '—') + '</code><br>' +
+      'Estado: ' + escapeHtml(m.status || '—') + '<br>' +
+      'Abre (BRT): ' + escapeHtml(fmtIso(m.opensAt)) + '<br>' +
+      'Fecha (BRT): ' + escapeHtml(fmtIso(m.closesAt)) +
+      cntLine;
+    box.appendChild(meta);
+    if (pb.orderbook_meta && (pb.orderbook_meta.version != null || pb.orderbook_meta.updatedAt)) {
+      var om = el('div', null, '');
+      om.style.cssText = 'margin-top:10px;font-size:11px;color:var(--muted)';
+      om.textContent = 'Orderbook v' + (pb.orderbook_meta.version != null ? pb.orderbook_meta.version : '?') +
+        (pb.orderbook_meta.updatedAt ? ' · atualizado UTC ' + pb.orderbook_meta.updatedAt : '');
+      box.appendChild(om);
+    }
+    var ob = pb.orderbook;
+    if (ob && ob.selections && ob.selections.length) {
+      var og = el('div', 'ob-grid');
+      ob.selections.forEach(function (sel) {
+        var cell = el('div', 'ob-sel');
+        var sn = el('div', 'sn', escapeHtml(sel.label || ('Seleção ' + sel.selectionId)));
+        cell.appendChild(sn);
+        if (sel.impliedProb != null) {
+          cell.appendChild(el('div', 'ip', 'Prob. implícita: ' + String(sel.impliedProb)));
+        }
+        var bids = sel.bids || [];
+        var asks = sel.asks || [];
+        var tb = el('table', 'ob-table');
+        tb.innerHTML = '<thead><tr><th colspan="2">Compra (bids)</th></tr></thead><tbody></tbody>';
+        var tbod = tb.querySelector('tbody');
+        if (!bids.length) {
+          var r0 = el('tr', null, '');
+          r0.innerHTML = '<td colspan="2" style="color:var(--muted)">vazio</td>';
+          tbod.appendChild(r0);
+        } else bids.slice(0, 8).forEach(function (r) {
+          var tr = el('tr', null, '');
+          tr.innerHTML = '<td>' + escapeHtml(String(r.price)) + '</td><td>' + escapeHtml(String(rowQty(r))) + '</td>';
+          tbod.appendChild(tr);
+        });
+        cell.appendChild(tb);
+        var ta = el('table', 'ob-table');
+        ta.innerHTML = '<thead><tr><th colspan="2">Venda (asks)</th></tr></thead><tbody></tbody>';
+        var taod = ta.querySelector('tbody');
+        if (!asks.length) {
+          var r1 = el('tr', null, '');
+          r1.innerHTML = '<td colspan="2" style="color:var(--muted)">vazio</td>';
+          taod.appendChild(r1);
+        } else asks.slice(0, 8).forEach(function (r) {
+          var tr = el('tr', null, '');
+          tr.innerHTML = '<td>' + escapeHtml(String(r.price)) + '</td><td>' + escapeHtml(String(rowQty(r))) + '</td>';
+          taod.appendChild(tr);
+        });
+        cell.appendChild(ta);
+        og.appendChild(cell);
+      });
+      box.appendChild(og);
+      box.appendChild(el('div', 'ob-hint', 'Preço e quantidade conforme GET /orderbook?marketId=… (documentação pública Palpita).'));
+    } else {
+      box.appendChild(el('p', null, 'Orderbook vazio ou indisponível.'));
+    }
+    return box;
+  }
+
+  function buildPanel(tipo, ev) {
+    var p = document.getElementById('panel-' + tipo);
+    p.innerHTML = '';
+    p.classList.add('active');
+    var h = el('h3', null, ev.titulo + ' <span class="badge-chroma">vetorial</span>');
+    var hint = el('div', 'hint', ev.duracao_label + ' — ' + ev.pergunta + ' As notas que você salvar abaixo ficam só no seu ChromaDB (vetorial), para consultar ou pesquisar por significado — não são enviadas à Palpita nem alteram o mercado.');
+    p.appendChild(h);
+    p.appendChild(hint);
+    p.appendChild(renderPalpitaBlock(ev));
+    var l1 = el('label', null, '');
+    l1.innerHTML = '<span class="lbl-main">Texto livre (ChromaDB)</span><span class="lbl-sub"><strong>Para que serve:</strong> Este bloco fica salvo no seu arquivo vetorial local. Depois você pode <strong>procurar por ideia ou frase</strong> (busca por significado, não por palavra exata obrigatória). <strong>Não</strong> é dado oficial da Palpita nem influencia preços ou resultados.<br><br><strong>O que vale a pena escrever:</strong> Tudo o que ajude a recuperar o contexto em outro dia: leitura do livro de ofertas (lado compra/venda, preços ou liquidez), o que você observou fora do mercado (transmissão, contagem, tempo), sua hipótese ou dúvida, e <em>quando</em> na janela se for importante. Frases com algum detalho funcionam melhor na busca do que uma única palavra vaga.</span>';
+    var ta = el('textarea', null, '');
+    ta.id = 'tx-' + tipo;
+    ta.placeholder = 'Ex.: perto do fecho, agregado empurrava para «Mais de 35»; na imagem o fluxo parecia maior que na rodada anterior…';
+    l1.appendChild(ta);
+    p.appendChild(l1);
+    var l2 = el('label', null, '');
+    l2.innerHTML = '<span class="lbl-main">Etiqueta curta (opcional)</span><span class="lbl-sub"><strong>Para que serve:</strong> Resumo em poucas palavras do mesmo registro. Aparece na <strong>listagem</strong> de notas e acompanha o texto no armazenamento vetorial, para você identificar rapidamente o palpite ou o número-chave.<br><br><strong>O que colocar aqui:</strong> O desfecho ou rótulo que você quer ver à primeira vista — ex.: «3 passagens», «sobe», «12 carros», «Mais de 40». Se deixar vazio, só o texto livre acima é salvo (continua pesquisável).</span>';
+    var inp = el('input', null, '');
+    inp.type = 'text';
+    inp.id = 'rc-' + tipo;
+    l2.appendChild(inp);
+    p.appendChild(l2);
+    var row = el('div', 'row');
+    var b1 = el('button', 'primary', 'Salvar no banco vetorial');
+    b1.type = 'button';
+    b1.onclick = function () { salvar(tipo); };
+    var b2 = el('button', null, 'Fechar');
+    b2.type = 'button';
+    b2.onclick = function () { fecharPainel(); };
+    row.appendChild(b1);
+    row.appendChild(b2);
+    p.appendChild(row);
+    var msg = el('div', 'hub-msg');
+    msg.id = 'hub-msg-' + tipo;
+    p.appendChild(msg);
+    var lista = el('div', 'lista');
+    lista.id = 'lista-' + tipo;
+    p.appendChild(lista);
+    carregarLista(tipo);
+  }
+
+  function fecharPainel() {
+    document.querySelectorAll('.panel').forEach(function (p) {
+      p.classList.remove('active');
+      p.innerHTML = '';
+    });
+  }
+
+  async function salvar(tipo) {
+    var tx = document.getElementById('tx-' + tipo);
+    var rc = document.getElementById('rc-' + tipo);
+    var msg = document.getElementById('hub-msg-' + tipo);
+    if (msg) msg.style.display = 'none';
+    var texto = (tx && tx.value || '').trim();
+    if (!texto) {
+      if (msg) {
+        msg.className = 'hub-msg err';
+        msg.textContent = 'Preencha o texto.';
+        msg.style.display = 'block';
+      }
+      return;
+    }
+    try {
+      var r = await fetch('/api/hub/registro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tipo: tipo,
+          texto: texto,
+          resposta_curta: (rc && rc.value || '').trim() || null,
+        }),
+      });
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(j.detail || r.statusText);
+      tx.value = '';
+      if (rc) rc.value = '';
+      if (msg) {
+        msg.className = 'hub-msg ok';
+        msg.textContent = 'Guardado com id: ' + (j.id || '—');
+        msg.style.display = 'block';
+      }
+      carregarLista(tipo);
+      if (isBancoViewVisible()) refreshDbView(true);
+    } catch (e) {
+      if (msg) {
+        msg.className = 'hub-msg err';
+        msg.textContent = String(e.message || e);
+        msg.style.display = 'block';
+      }
+    }
+  }
+
+  async function carregarLista(tipo) {
+    var box = document.getElementById('lista-' + tipo);
+    if (!box) return;
+    box.innerHTML = '';
+    var load = el('div', null, 'Carregando…');
+    load.style.cssText = 'font-size:12px;color:var(--muted);padding:8px 0';
+    box.appendChild(load);
+    try {
+      var r = await fetch('/api/hub/registros/' + tipo + '?limit=15');
+      var j = await r.json();
+      if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'erro');
+      box.innerHTML = '';
+      var hd = el('div', 'lista-hd');
+      hd.appendChild(el('span', null, 'Notas ChromaDB'));
+      box.appendChild(hd);
+      if (!j.itens || !j.itens.length) {
+        var empty = el('div', null, 'Nenhum registro ainda.');
+        empty.style.cssText = 'font-size:12px;color:var(--muted);padding:4px 0 8px';
+        box.appendChild(empty);
+        return;
+      }
+      (j.itens || []).forEach(function (it) {
+        var idFull = it.id || '';
+        var row = el('div', 'lista-item');
+        var body = el('div', 'lista-item-body');
+        var ts = it.metadata && it.metadata.ts ? new Date(it.metadata.ts * 1000).toLocaleString('pt-BR') : '—';
+        body.innerHTML = '<strong>' + escapeHtml(idFull.slice(0, 8)) + '…</strong> · ' + ts + '<br>' +
+          escapeHtml((it.documento || '').slice(0, 220)) + (it.documento && it.documento.length > 220 ? '…' : '');
+        var del = el('button', 'lista-item-del', '🗑');
+        del.type = 'button';
+        del.title = 'Excluir esta nota';
+        del.setAttribute('aria-label', 'Excluir nota do ChromaDB');
+        del.onclick = function () {
+          excluirRegistroChroma(tipo, idFull, {
+            confirmMsg: 'Excluir esta nota do ChromaDB?',
+            onSuccess: function () { carregarLista(tipo); },
+          });
+        };
+        row.appendChild(body);
+        row.appendChild(del);
+        box.appendChild(row);
+      });
+    } catch (e) {
+      box.textContent = 'Erro: ' + e.message;
+    }
+  }
+
+  function escapeHtml(s) {
+    var d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  function fmtIndRua(v) {
+    if (v === null || v === undefined) return '—';
+    if (typeof v === 'object') return escapeHtml(JSON.stringify(v, null, 2));
+    return escapeHtml(String(v));
+  }
+
+  function ruaKvRow(label, val) {
+    return '<div class="prob-rua-kv-row"><span>' + escapeHtml(label) + '</span><code>' + fmtIndRua(val) + '</code></div>';
+  }
+
+  function fmtChipVal(v, maxLen) {
+    maxLen = maxLen || 52;
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'object') {
+      try {
+        var j = JSON.stringify(v);
+        if (j.length > maxLen) return escapeHtml(j.slice(0, maxLen - 1)) + '…';
+        return escapeHtml(j);
+      } catch (e) {
+        return '';
+      }
+    }
+    var s = String(v);
+    if (s.length > maxLen) return escapeHtml(s.slice(0, maxLen - 1)) + '…';
+    return escapeHtml(s);
+  }
+
+  function ruaChip(label, val) {
+    var fv = fmtChipVal(val, 56);
+    if (!fv) return '';
+    return '<span class="prob-ind-chip" title="' + escapeHtml(label) + '">' + escapeHtml(label) + ': ' + fv + '</span>';
+  }
+
+  /** Chip sempre visível (mostra «—» quando sem valor). */
+  function ruaChipAlways(label, val, title) {
+    var s = (val === null || val === undefined || val === '') ? '—' : String(val);
+    var t = title ? escapeHtml(title) : escapeHtml(label);
+    return '<span class="prob-ind-chip" title="' + t + '">' + escapeHtml(label) + ': ' + escapeHtml(s) + '</span>';
+  }
+
+  /** Regime do filtro FR (limiares padrão alinhados a config.py). */
+  function ruaRegimeFrLabel(fr) {
+    if (fr === null || fr === undefined || fr === '') return '—';
+    var v = Number(fr);
+    if (isNaN(v)) return '—';
+    if (v >= 1.12) return 'acima';
+    if (v <= 0.88) return 'abaixo';
+    return 'meio-termo';
+  }
+
+  /**
+   * Painel numérico: FR (fluxo relativo), PT linha 1 = RSI(14), C₅ = score combinado,
+   * n = amostras; linha 2 = regime FR e PT = ΔP(Mais) antes do filtro FR.
+   */
+  function buildRuaIndicadoresPanelHtml(j) {
+    var ft = (j && j.fatores_temporais) ? j.fatores_temporais : {};
+    var indMeta = ft.indicadores_tecnicos || {};
+    var sub = indMeta.indicadores || {};
+    var rsiObj = sub.rsi || {};
+    var rsi = rsiObj.rsi;
+    var score = indMeta.score_bruto;
+    var n = j.n_amostras_classificadas;
+    if ((n === null || n === undefined) && j.fallback_estatistico) {
+      n = j.fallback_estatistico.n_amostras_classificadas;
+    }
+    var fr = ft.fluxo_relativo;
+    var dPm = ft.delta_pm_indicadores;
+    var frStr = (fr !== null && fr !== undefined && fr !== '' && !isNaN(Number(fr))) ? Number(fr).toFixed(3) : '—';
+    var rsiStr = (rsi !== null && rsi !== undefined && !isNaN(Number(rsi))) ? Number(rsi).toFixed(1) : '—';
+    var scoreStr = (score !== null && score !== undefined && !isNaN(Number(score))) ? Number(score).toFixed(3) : '—';
+    var nStr = (n !== null && n !== undefined && n !== '' && !isNaN(Number(n))) ? String(Number(n)) : '—';
+    var dStr = (dPm !== null && dPm !== undefined && dPm !== '' && !isNaN(Number(dPm))) ? Number(dPm).toFixed(4) : '—';
+    var reg = ruaRegimeFrLabel(fr);
+    var rp = indMeta.regra_protecao;
+    return (
+      '<div class="prob-ind-wrap">' +
+      '<div class="prob-sec-title">Indicadores do histórico</div>' +
+      '<p class="prob-rua-kv-note">FR = fluxo relativo (só se existir na API). PT (1ª linha) = RSI(14) sobre contagens finais. C₅ = score combinado [−1…+1]. n = rodadas com vencedor classificável. Segunda linha: regime do FR (1,12 / 0,88) e PT = ΔP(Mais) aplicado antes do filtro FR.</p>' +
+      '<div class="prob-ind-card"><h4>Série / amostras</h4>' +
+      '<div class="prob-ind-compact">' +
+      ruaChipAlways('FR', frStr, 'fluxo_relativo') +
+      ruaChipAlways('PT', rsiStr, 'RSI(14) sobre valor final das rodadas') +
+      ruaChipAlways('C₅', scoreStr, 'score_bruto indicadores') +
+      ruaChipAlways('n', nStr, 'n_amostras_classificadas') +
+      '</div></div>' +
+      '<div class="prob-ind-card" style="margin-top:10px"><h4>Fluxo simplificado</h4>' +
+      '<div class="prob-ind-compact">' +
+      ruaChipAlways('regime', reg, 'regime FR: acima | meio-termo | abaixo') +
+      ruaChipAlways('PT', dStr, 'delta_pm_indicadores (ΔP Mais)') +
+      '</div>' +
+      (rp ? '<p class="prob-ind-sub" style="margin-top:8px">Proteção: ' + escapeHtml(String(rp)) + '</p>' : '') +
+      '<p class="prob-rua-kv-note" style="margin-top:8px">Atualize o hub após mudar RUA_INDICADORES_* / FR no .env.</p>' +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function fmtDb(dt) {
+    if (!dt) return '—';
+    try {
+      var raw = String(dt || '').trim();
+      var iso = /^\d{4}-\d{2}-\d{2} \d/.test(raw) ? raw.replace(' ', 'T') + 'Z' : raw;
+      return new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    } catch (e) { return dt; }
+  }
+
+  function splitDateTimeParts(s) {
+    if (!s) return { d: '—', t: '—' };
+    var raw = String(s).trim();
+    var d;
+    if (/^\d{4}-\d{2}-\d{2} \d/.test(raw)) {
+      // SQLite datetime('now') vem em UTC sem timezone explícito.
+      d = new Date(raw.replace(' ', 'T') + 'Z');
+    } else {
+      d = new Date(raw);
+    }
+    if (isNaN(d.getTime())) return { d: '—', t: '—' };
+    return {
+      d: d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }),
+      t: d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    };
+  }
+
+  function cellDateTimeStack(ts) {
+    if (!ts) return '<span class="cell-muted">—</span>';
+    var p = splitDateTimeParts(ts);
+    return '<div class="cell-stack"><div class="cell-dt">' + escapeHtml(p.d) + '</div><div class="cell-line2">' + escapeHtml(p.t) + '</div></div>';
+  }
+
+  /** Mercado Palpita do snapshot (mesmo market_id) para preencher Abre/Fecha/Mais de/Até quando a linha SQLite veio incompleta. */
+  function mercadoSnapshotForRow(tipo, marketId) {
+    if (marketId == null || marketId === '') return null;
+    var ev = hubDbCache.snapshotEvento && hubDbCache.snapshotEvento[tipo];
+    if (!ev || !ev.palpita || ev.palpita.mercado == null) return null;
+    if (Number(ev.palpita.market_id) !== Number(marketId)) return null;
+    return ev.palpita.mercado;
+  }
+
+  /** Combina linha SQLite + snapshot para Data/Hora, Abre e Fecha (sempre que possível). */
+  function resolveRowTimes(row, tipo) {
+    var pm = mercadoSnapshotForRow(tipo, row.market_id);
+    var abre = row.round_opens_at || (pm && pm.opensAt) || null;
+    var fecha = row.round_closes_at || row.resolved_at || (pm && pm.closesAt) || null;
+    var criado = row.criado_em || abre || fecha || null;
+    return { criadoIso: criado, abreIso: abre, fechaIso: fecha };
+  }
+
+  /** Preenche «Mais de» / «Até» (ou Sobe/Desce no Bitcoin) a partir do snapshot se a linha vier vazia. */
+  function resolveMaisAteLabels(row, tipo) {
+    var md = row.opcao_mais_de_label;
+    var at = row.opcao_ate_label;
+    var mdOk = md != null && String(md).trim() !== '' && String(md).trim() !== '—';
+    var atOk = at != null && String(at).trim() !== '' && String(at).trim() !== '—';
+    if (mdOk && atOk) {
+      return { mais: String(md).trim(), ate: String(at).trim() };
+    }
+    var pm = mercadoSnapshotForRow(tipo, row.market_id);
+    if (pm && pm.selections && pm.selections.length) {
+      var labs = labelsMaisAteFromMercado(pm);
+      return {
+        mais: mdOk ? String(md).trim() : labs.mais,
+        ate: atOk ? String(at).trim() : labs.ate
+      };
+    }
+    return {
+      mais: mdOk ? String(md).trim() : (md != null && String(md).trim() !== '' ? String(md).trim() : '—'),
+      ate: atOk ? String(at).trim() : (at != null && String(at).trim() !== '' ? String(at).trim() : '—')
+    };
+  }
+
+  function apiErrDetail(j) {
+    if (!j || j.detail == null) return 'Erro desconhecido';
+    var d = j.detail;
+    if (typeof d === 'string') return d;
+    if (Array.isArray(d)) {
+      return d.map(function (x) {
+        if (x && typeof x === 'object' && x.msg) return x.msg;
+        return JSON.stringify(x);
+      }).join('; ');
+    }
+    return String(d);
+  }
+
+  function fetchWithTimeout(url, timeoutMs) {
+    timeoutMs = timeoutMs || 25000;
+    var ctrl = new AbortController();
+    var sep = url.indexOf('?') >= 0 ? '&' : '?';
+    var noCacheUrl = url + sep + '_ts=' + Date.now();
+    var id = setTimeout(function () {
+      try {
+        ctrl.abort();
+      } catch (e) {}
+    }, timeoutMs);
+    return fetch(noCacheUrl, { signal: ctrl.signal, cache: 'no-store' }).finally(function () {
+      clearTimeout(id);
+    });
+  }
+
+  function debounce(fn, ms) {
+    var t;
+    return function () {
+      var a = arguments;
+      var th = this;
+      clearTimeout(t);
+      t = setTimeout(function () { fn.apply(th, a); }, ms);
+    };
+  }
+
+  function dbEmptyState(title, subtitle) {
+    var box = el('div', 'db-empty');
+    box.appendChild(el('div', 'db-empty-title', title));
+    box.appendChild(el('div', 'db-empty-sub', subtitle));
+    return box;
+  }
+
+  function limiarNumeroDoResultadoLabel(label) {
+    if (!label) return null;
+    var s = String(label);
+    var m = s.match(/mais\s+de\s+(\d+)/i);
+    if (m) return parseInt(m[1], 10);
+    m = s.match(/at[eé]\s+(\d+)/i);
+    if (m) return parseInt(m[1], 10);
+    return null;
+  }
+
+  /** Vencedor «Mais de» vs «Até» a partir do rótulo oficial (para cor na coluna Resultado). */
+  function ladoResultadoVencedor(label) {
+    if (!label) return null;
+    var s = String(label).trim();
+    if (/sobe/i.test(s)) return 'mais_de';
+    if (/desce/i.test(s)) return 'ate';
+    if (/mais\s+de/i.test(s)) return 'mais_de';
+    if (/at[eé]/i.test(s)) return 'ate';
+    return null;
+  }
+
+  function resultadoCellClass(label) {
+    var lado = ladoResultadoVencedor(label);
+    if (lado === 'mais_de') return 'cell-res-mais';
+    if (lado === 'ate') return 'cell-res-ate';
+    return 'cell-strong';
+  }
+
+  function resultadoCellHtml(row) {
+    var rl = row.resultado_label;
+    if (row._mercado_aberto || rl == null || rl === '') {
+      return '<span class="cell-muted">—</span>';
+    }
+    var rlT = String(rl).trim();
+    if (rlT === '' || rlT === '—') {
+      return '<span class="cell-muted">—</span>';
+    }
+    return '<span class="' + resultadoCellClass(rlT) + '">' + escapeHtml(rlT) + '</span>';
+  }
+
+  function labelsMaisAteFromMercado(mercado) {
+    if (!mercado || !mercado.selections || !mercado.selections.length) {
+      return { mais: '—', ate: '—' };
+    }
+    var ordered = mercado.selections.slice().sort(function (a, b) {
+      return (Number(a.position) || 0) - (Number(b.position) || 0);
+    });
+    var a0 = ordered[0] || {};
+    var a1 = ordered[1] || {};
+    var mais = String(a0.label || a0.name || '—').trim() || '—';
+    var ate = String(a1.label || a1.name || '—').trim() || '—';
+    return { mais: mais, ate: ate };
+  }
+
+  function buildSyntheticOpenRow(tipo, ev) {
+    var pm = ev.palpita.mercado;
+    var labs = labelsMaisAteFromMercado(pm);
+    var mid = ev.palpita.market_id;
+    var opens = pm.opensAt || null;
+    var meta = pm.metadata || {};
+    var vf = meta.valueFinal;
+    var vfNum = (vf != null && vf !== '') ? Number(vf) : null;
+    return {
+      _mercado_aberto: true,
+      tipo_evento: tipo,
+      market_id: mid,
+      opcao_mais_de_label: labs.mais,
+      opcao_ate_label: labs.ate,
+      resultado_label: null,
+      contagem_final: null,
+      metadata_value_final: (vfNum != null && !isNaN(vfNum)) ? vfNum : null,
+      round_opens_at: opens,
+      round_closes_at: pm.closesAt || null,
+      resolved_at: null,
+      criado_em: opens,
+    };
+  }
+
+  function syntheticOpenRowIfNeeded(tipo) {
+    var ev = hubDbCache.snapshotEvento[tipo];
+    var mid = hubDbCache.openMarketByTipo[tipo];
+    if (!ev || mid == null || !ev.palpita || !ev.palpita.mercado) return null;
+    var tem = hubDbCache.sqlAll.some(function (r) {
+      return (r.tipo_evento || '') === tipo && Number(r.market_id) === Number(mid);
+    });
+    if (tem) return null;
+    var row = buildSyntheticOpenRow(tipo, ev);
+    if (tipo === 'rua' && hubDbCache.analiseMercadoAbertoRua) {
+      var ar = hubDbCache.analiseMercadoAbertoRua;
+      if (Number(ar.market_id) === Number(row.market_id)) {
+        row.analise_acerto = ar.acerto_analise;
+        row.analise_esperado_lado = ar.esperado_lado;
+        row.analise_prob_mais_de = ar.prob_mais_de;
+        row.analise_prob_ate = ar.prob_ate;
+      }
+    }
+    return row;
+  }
+
+  function getRuaMercadoEmCursoMarketId() {
+    var tipo = 'rua';
+    var mid = hubDbCache.openMarketByTipo[tipo];
+    if (mid != null && mid !== '') return String(mid);
+    var syn = syntheticOpenRowIfNeeded(tipo);
+    if (syn && syn.market_id != null) return String(syn.market_id);
+    var ar = hubDbCache.analiseMercadoAbertoRua;
+    if (ar && ar.market_id != null) return String(ar.market_id);
+    return null;
+  }
+
+  function maybeRefreshRuaAiProbabilidadeFromPoll() {
+    if (ruaProbabilidadeInflight) return;
+    var cur = getRuaMercadoEmCursoMarketId();
+    if (cur == null) return;
+    if (lastRuaProbLoadedMarketId === cur) return;
+    loadRuaAiProbabilidade();
+  }
+
+  function _isGenericRodoviaLabel(txt) {
+    var s = String(txt || '').trim().toLowerCase();
+    if (!s) return true;
+    if (s.indexOf('rodovia (5 minutos): quantos carros') >= 0) return true;
+    if (s === 'rodovia') return true;
+    if (s === 'rodovia (não identificada)' || s === 'rodovia (nao identificada)') return true;
+    return false;
+  }
+
+  function rodoviaLocalFromSnapshotOpen() {
+    var ev = hubDbCache.snapshotEvento && hubDbCache.snapshotEvento.rodovia;
+    var pm = ev && ev.palpita && ev.palpita.mercado ? ev.palpita.mercado : null;
+    if (!pm) return '';
+    var desc = String(pm.description || '').trim();
+    if (desc) {
+      var first = String(desc.split(/\r?\n/)[0] || '').trim();
+      if (first && !_isGenericRodoviaLabel(first)) return first;
+    }
+    var tit = String(pm.title || '').trim();
+    if (tit && !_isGenericRodoviaLabel(tit)) {
+      var parts = tit.split(/\s+[—-]\s+/).map(function (p) { return p.trim(); }).filter(Boolean);
+      if (parts.length >= 2) return parts[0] + ' — ' + parts[1];
+      return tit;
+    }
+    var slug = String(pm.slug || '').trim();
+    if (slug) {
+      var s = slug.replace(/-/g, ' ').trim();
+      if (s && !_isGenericRodoviaLabel(s)) return s;
+    }
+    return '';
+  }
+
+  function rodoviaLocalFromRow(row) {
+    // Prioriza local persistido na análise; é o mais confiável para nome da aba.
+    var locAnalise = String((row && row.rodovia_analise_local) || '').trim();
+    if (locAnalise && !_isGenericRodoviaLabel(locAnalise)) return locAnalise;
+
+    var rl = String((row && row.rodovia_local) || '').trim();
+    if (rl && !_isGenericRodoviaLabel(rl)) return rl;
+
+    var t = String((row && row.titulo_mercado) || '').trim();
+    if (t && !_isGenericRodoviaLabel(t)) {
+      var parts = t.split(/\s+[—-]\s+/).map(function (p) { return p.trim(); }).filter(Boolean);
+      if (parts.length >= 2) return parts[0] + ' — ' + parts[1];
+      return t;
+    }
+
+    var s = String((row && row.slug) || '').trim();
+    if (s) {
+      var slugTxt = s.replace(/-/g, ' ').trim();
+      if (!_isGenericRodoviaLabel(slugTxt)) return slugTxt;
+    }
+    return 'Rodovia (não identificada)';
+  }
+
+  function getRodoviaMercadoEmCursoMarketId() {
+    var tipo = 'rodovia';
+    var mid = hubDbCache.openMarketByTipo[tipo];
+    if (mid != null && mid !== '') return String(mid);
+    var syn = syntheticOpenRowIfNeeded(tipo);
+    if (syn && syn.market_id != null) return String(syn.market_id);
+    return null;
+  }
+
+  function getBitcoinMercadoEmCursoMarketId() {
+    var tipo = 'bitcoin';
+    var mid = hubDbCache.openMarketByTipo[tipo];
+    if (mid != null && mid !== '') return String(mid);
+    var syn = syntheticOpenRowIfNeeded(tipo);
+    if (syn && syn.market_id != null) return String(syn.market_id);
+    return null;
+  }
+
+  function ensureBitcoinOpenRowFromProbabilidade(payload) {
+    var ctx = payload && payload.mercado_contexto ? payload.mercado_contexto : {};
+    var mid = ctx.market_id;
+    if (mid == null || mid === '') return;
+    var has = (hubDbCache.sqlAll || []).some(function (r) {
+      return (r.tipo_evento || '') === 'bitcoin' && Number(r.market_id) === Number(mid);
+    });
+    if (has) return;
+    var px = payload && payload.proximo_mercado ? payload.proximo_mercado : {};
+    var lS = String(px.sobe != null ? px.sobe : 'Sobe');
+    var lD = String(px.desce != null ? px.desce : 'Desce');
+    var pmB = mercadoSnapshotForRow('bitcoin', mid);
+    var opensB = pmB && pmB.opensAt ? pmB.opensAt : null;
+    var closesB = pmB && pmB.closesAt ? pmB.closesAt : null;
+    var criadoB = opensB || closesB || null;
+    hubDbCache.openMarketByTipo.bitcoin = mid;
+    hubDbCache.sqlAll = [{
+      _mercado_aberto: true,
+      tipo_evento: 'bitcoin',
+      market_id: mid,
+      opcao_mais_de_label: lS,
+      opcao_ate_label: lD,
+      resultado_label: null,
+      contagem_final: null,
+      metadata_value_final: null,
+      round_opens_at: opensB,
+      round_closes_at: closesB,
+      resolved_at: null,
+      criado_em: criadoB,
+    }].concat(hubDbCache.sqlAll || []);
+  }
+
+  function ensureOpenRowFromProbabilidadeMaisAte(tipo, payload) {
+    var ctx = payload && payload.mercado_contexto ? payload.mercado_contexto : {};
+    var mid = ctx.market_id;
+    if (mid == null || mid === '') return;
+    var has = (hubDbCache.sqlAll || []).some(function (r) {
+      return (r.tipo_evento || '') === tipo && Number(r.market_id) === Number(mid);
+    });
+    if (has) return;
+    var px = payload && payload.proximo_mercado ? payload.proximo_mercado : {};
+    var md = px.mais_de != null ? String(px.mais_de) : '?';
+    var at = px.ate != null ? String(px.ate) : '?';
+    var pmM = mercadoSnapshotForRow(tipo, mid);
+    var opensM = pmM && pmM.opensAt ? pmM.opensAt : null;
+    var closesM = pmM && pmM.closesAt ? pmM.closesAt : null;
+    var criadoM = opensM || closesM || null;
+    hubDbCache.openMarketByTipo[tipo] = mid;
+    var syn = {
+      _mercado_aberto: true,
+      tipo_evento: tipo,
+      market_id: mid,
+      opcao_mais_de_label: 'Mais de ' + md,
+      opcao_ate_label: 'Até ' + at,
+      resultado_label: null,
+      contagem_final: null,
+      metadata_value_final: null,
+      round_opens_at: opensM,
+      round_closes_at: closesM,
+      resolved_at: null,
+      criado_em: criadoM
+    };
+    if (tipo === 'rodovia' && payload && payload.rodovia_local) {
+      var loc = String(payload.rodovia_local).trim();
+      if (loc) {
+        syn.rodovia_local = loc;
+        syn.rodovia_analise_local = loc;
+      }
+    }
+    hubDbCache.sqlAll = [syn].concat(hubDbCache.sqlAll || []);
+  }
+
+  function buildRodoviaSubtabs() {
+    var host = document.getElementById('rodovia-subtabs');
+    if (!host) return;
+    var rows = (hubDbCache.sqlAll || []).filter(function (r) { return (r.tipo_evento || '') === 'rodovia'; });
+    var locais = [];
+    var seen = {};
+    rows.forEach(function (r) {
+      var loc = rodoviaLocalFromRow(r);
+      var k = loc.toLowerCase();
+      if (!seen[k]) {
+        seen[k] = true;
+        locais.push(loc);
+      }
+    });
+    (rodoviaLocaisTempoReal || []).forEach(function (locRt) {
+      var loc = String(locRt || '').trim();
+      if (!loc || _isGenericRodoviaLabel(loc)) return;
+      var k = loc.toLowerCase();
+      if (!seen[k]) {
+        seen[k] = true;
+        locais.unshift(loc);
+      }
+    });
+    var syn = syntheticOpenRowIfNeeded('rodovia');
+    if (syn) {
+      var l2 = rodoviaLocalFromRow(syn);
+      var k2 = l2.toLowerCase();
+      if (!seen[k2]) {
+        seen[k2] = true;
+        locais.unshift(l2);
+      }
+    }
+    if (!locais.length) {
+      host.innerHTML = '';
+      selectedRodoviaLocal = '';
+      return;
+    }
+    if (!selectedRodoviaLocal || locais.map(function (x) { return x.toLowerCase(); }).indexOf(selectedRodoviaLocal.toLowerCase()) < 0) {
+      selectedRodoviaLocal = locais[0];
+    }
+    host.innerHTML = '';
+    locais.forEach(function (loc) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hub-subtab' + (loc.toLowerCase() === selectedRodoviaLocal.toLowerCase() ? ' active' : '');
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', loc.toLowerCase() === selectedRodoviaLocal.toLowerCase() ? 'true' : 'false');
+      b.textContent = loc;
+      b.addEventListener('click', function () {
+        selectedRodoviaLocal = loc;
+        buildRodoviaSubtabs();
+        renderSqlPane('rodovia');
+        maybeRefreshRodoviaAiProbabilidadeFromPoll();
+      });
+      host.appendChild(b);
+    });
+  }
+
+  function maybeRefreshRodoviaAiProbabilidadeFromPoll() {
+    if (rodoviaProbabilidadeInflight) return;
+    if (Date.now() < rodoviaAiRetryBlockedUntil) return;
+    var cur = getRodoviaMercadoEmCursoMarketId();
+    // Mesmo sem market_id conhecido no snapshot local, tenta carregar:
+    // o backend resolve o OPEN atual e devolve contexto.
+    if (cur == null && !document.getElementById('db-rodovia-ai-out')) return;
+    if (lastRodoviaProbLoadedMarketId === cur) return;
+    loadRodoviaAiProbabilidade();
+  }
+
+  function maybeRefreshBitcoinAiProbabilidadeFromPoll() {
+    if (bitcoinProbabilidadeInflight) return;
+    var cur = getBitcoinMercadoEmCursoMarketId();
+    if (cur == null && !document.getElementById('db-bitcoin-ai-out')) return;
+    if (lastBitcoinProbLoadedMarketId === cur) return;
+    loadBitcoinAiProbabilidade();
+  }
+
+  function duracaoRodadaSegundos(row, tipo) {
+    var o = row.round_opens_at;
+    var c = row.round_closes_at || row.resolved_at;
+    if (o && c) {
+      var t0 = Date.parse(o);
+      var t1 = Date.parse(c);
+      if (!isNaN(t0) && !isNaN(t1) && t1 > t0) {
+        return Math.max(1, Math.round((t1 - t0) / 1000));
+      }
+    }
+    if (tipo === 'rua') return 280;
+    if (tipo === 'rodovia') return 300;
+    return null;
+  }
+
+  function valorPorMinutoRuaRodovia(row, tipo) {
+    if (tipo !== 'rua' && tipo !== 'rodovia') return null;
+    if (row._mercado_aberto || !row.resultado_label) return null;
+    var valorFinal = Number(row.metadata_value_final != null ? row.metadata_value_final : row.contagem_final);
+    var sec = duracaoRodadaSegundos(row, tipo);
+    if (isNaN(valorFinal) || valorFinal <= 0 || sec == null || sec < 1) return null;
+    /* carros (ou passagens) por minuto = valor final ÷ minutos abertos = valor × 60 ÷ segundos */
+    return (valorFinal * 60) / sec;
+  }
+
+  function formatPorMinuto(v) {
+    var s = (Math.round(v * 100) / 100).toFixed(2);
+    return s.replace(/\.?0+$/, '');
+  }
+
+  function porMinutoCellHtml(row, tipo) {
+    var v = valorPorMinutoRuaRodovia(row, tipo);
+    if (v == null) return '<span class="cell-muted">—</span>';
+    var valorFinal = Number(row.metadata_value_final != null ? row.metadata_value_final : row.contagem_final);
+    var sec = duracaoRodadaSegundos(row, tipo);
+    var title = (!isNaN(valorFinal) && sec != null)
+      ? String(valorFinal) + ' ÷ (' + String(sec) + 's / 60) = carros/min'
+      : '';
+    return '<span class="cell-num" title="' + escapeHtml(title) + '">' + escapeHtml(formatPorMinuto(v)) + '</span>';
+  }
+
+  function metadataValueFinalCellHtml(row) {
+    var v = row.metadata_value_final;
+    if (v == null || v === '') return '<span class="cell-muted">—</span>';
+    var n = Number(v);
+    if (isNaN(n)) return '<span class="cell-muted">—</span>';
+    return '<span class="cell-num" title="metadata.valueFinal (Palpita)">' + escapeHtml(String(n)) + '</span>';
+  }
+
+  /** Coluna «Saldo» removida; mantém-se para não rebentar se o browser tiver JS antigo em cache. */
+  function saldoCellHtml() {
+    return '<span class="cell-muted">—</span>';
+  }
+
+  function sqlRowSearchBlob(row) {
+    var te = row.tipo_evento || '';
+    var pm = valorPorMinutoRuaRodovia(row, te);
+    var parts = [
+      row.tipo_evento, row.market_id, row.resultado_label, row.opcao_mais_de_label, row.opcao_ate_label,
+      row.contagem_final, row.quantidade_passagens, row.metadata_value_final, row.criado_em, row.round_opens_at, row.round_closes_at,
+      row.resolved_at,
+      pm != null ? formatPorMinuto(pm) : '',
+      row._mercado_aberto ? 'em curso aberto' : '',
+      row.analise_acerto, row.analise_esperado_lado,
+      row.rodovia_analise_acerto, row.rodovia_analise_esperado_lado, row.rodovia_analise_local,
+      row.bitcoin_analise_acerto, row.bitcoin_analise_esperado_lado,
+    ];
+    return parts.map(function (x) { return x != null ? String(x) : ''; }).join(' ').toLowerCase();
+  }
+
+  function acertoAnaliseCellHtml(row) {
+    var a = row.analise_acerto;
+    if ((row.tipo_evento || '') === 'rodovia') a = row.rodovia_analise_acerto;
+    if ((row.tipo_evento || '') === 'bitcoin') a = row.bitcoin_analise_acerto;
+    if (row._mercado_aberto) {
+      if (a === 'CERTO' || a === 'ERRADO' || a === 'INDETERMINADO') {
+        /* raro: linha já resolvida na base */
+      } else {
+        return '<span class="cell-muted" title="Rodada ainda aberta — acerto após RESOLVED">Pendente</span>';
+      }
+    }
+    if (a === 'CERTO') return '<span class="db-acerto db-acerto--sim">SIM</span>';
+    if (a === 'ERRADO') return '<span class="db-acerto db-acerto--nao">NÃO</span>';
+    if (a === 'INDETERMINADO') {
+      return '<span class="db-acerto db-acerto--ind" title="Empate nas probabilidades ou IDs em falta">—</span>';
+    }
+    return '<span class="cell-muted" title="Sem previsão gravada para este mercado">—</span>';
+  }
+
+  function analiseStatsHtml(st, tituloAria) {
+    st = st || {};
+    function taxaAcertosPct(a, e) {
+      var n = (a || 0) + (e || 0);
+      if (n === 0) return '—';
+      var pct = (100 * (a || 0)) / n;
+      return pct.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+    }
+    function line(label, o) {
+      o = o || { acertos: 0, erros: 0 };
+      var a = o.acertos != null ? o.acertos : 0;
+      var e = o.erros != null ? o.erros : 0;
+      var tx = taxaAcertosPct(a, e);
+      return '<div class="db-rua-stat"><strong>' + escapeHtml(label) + '</strong>' +
+        '<span class="db-rua-stat-line">Acertos: ' + escapeHtml(String(a)) + ' · Erros: ' + escapeHtml(String(e)) +
+        ' · Taxa de Acertos: ' + escapeHtml(tx) + '</span></div>';
+    }
+    return '<div class="db-rua-stats" role="region" aria-label="' + escapeHtml(tituloAria || 'Estatísticas da análise IA') + '">' +
+      line('Últimas 10', st.ultimas_10) +
+      line('Últimas 50', st.ultimas_50) +
+      line('Total', st.total) +
+      '</div>';
+  }
+
+  function rowTimestampMs(row) {
+    if (!row) return 0;
+    var te = row.tipo_evento || 'rua';
+    var rt = resolveRowTimes(row, te);
+    var s = rt.criadoIso || row.resolved_at || row.criado_em || row.round_opens_at || '';
+    var t = Date.parse(s);
+    return isNaN(t) ? 0 : t;
+  }
+
+  /** Ordena por data mais recente primeiro (evita estatísticas erradas quando sqlAll mistura tipos). */
+  function sortRowsByRecency(rows) {
+    return rows.slice().sort(function (a, b) {
+      return rowTimestampMs(b) - rowTimestampMs(a);
+    });
+  }
+
+  function statsFromRowsByTipo(tipo) {
+    var rows = sortRowsByRecency((hubDbCache.sqlAll || []).filter(function (r) { return (r.tipo_evento || '') === tipo; }));
+    var list = rows.map(function (r) {
+      if (tipo === 'rua') return r.analise_acerto;
+      if (tipo === 'rodovia') return r.rodovia_analise_acerto;
+      if (tipo === 'bitcoin') return r.bitcoin_analise_acerto;
+      return null;
+    }).filter(function (x) { return x === 'CERTO' || x === 'ERRADO'; });
+    function mk(n) {
+      var sl = list.slice(0, n);
+      return {
+        acertos: sl.filter(function (x) { return x === 'CERTO'; }).length,
+        erros: sl.filter(function (x) { return x === 'ERRADO'; }).length,
+      };
+    }
+    return {
+      ultimas_10: mk(10),
+      ultimas_50: mk(50),
+      total: {
+        acertos: list.filter(function (x) { return x === 'CERTO'; }).length,
+        erros: list.filter(function (x) { return x === 'ERRADO'; }).length,
+      }
+    };
+  }
+
+  function renderHubHeaderStatsByActiveTipo() {
+    var el = document.getElementById('hub-rua-stats-header');
+    if (!el) return;
+    if (!isBancoViewVisible()) {
+      el.setAttribute('hidden', 'hidden');
+      el.innerHTML = '';
+      return;
+    }
+    var tipo = getActiveDbTipo();
+    var titulo = tipo === 'rua'
+      ? 'Rua — entrada vs resultado (contador global)'
+      : (tipo === 'rodovia'
+        ? 'Rodovia — entrada vs resultado (contador global)'
+        : 'Bitcoin — entrada vs resultado (contador global)');
+    var st = tipo === 'rua'
+      ? (hubDbCache.estatisticasAnaliseRua || statsFromRowsByTipo('rua'))
+      : (tipo === 'rodovia'
+        ? (hubDbCache.estatisticasAnaliseRodovia || statsFromRowsByTipo('rodovia'))
+        : (hubDbCache.estatisticasAnaliseBitcoin || statsFromRowsByTipo('bitcoin')));
+    el.removeAttribute('hidden');
+    el.innerHTML =
+      '<div class="hub-rua-stats-h-title">' + escapeHtml(titulo) + '</div>' +
+      analiseStatsHtml(st, titulo);
+  }
+
+  function filterSqlRows(rows, q) {
+    var s = (q || '').trim().toLowerCase();
+    if (!s) return rows.slice();
+    return rows.filter(function (row) { return sqlRowSearchBlob(row).indexOf(s) !== -1; });
+  }
+
+  function chromaSearchBlob(it) {
+    var m = it.metadata || {};
+    var rc = m.resposta_curta != null ? String(m.resposta_curta) : '';
+    return ((it.id || '') + ' ' + (it.documento || '') + ' ' + rc).toLowerCase();
+  }
+
+  function filterChromaRows(list, q) {
+    var s = (q || '').trim().toLowerCase();
+    if (!s) return list.slice();
+    return list.filter(function (it) { return chromaSearchBlob(it).indexOf(s) !== -1; });
+  }
+
+  function renderSqlPane(tipo) {
+    var wrap = document.getElementById('db-sql-' + tipo);
+    var metaEl = document.getElementById('db-meta-sql-' + tipo);
+    var badge = document.getElementById('db-count-sql-' + tipo);
+    var inp = document.getElementById('db-filter-sql-' + tipo);
+    var q = inp ? inp.value : '';
+    if (!wrap) return;
+    var baseRows = sortRowsByRecency(hubDbCache.sqlAll.filter(function (r) { return (r.tipo_evento || '') === tipo; }));
+    if (tipo === 'rodovia' && selectedRodoviaLocal) {
+      baseRows = baseRows.filter(function (r) {
+        return rodoviaLocalFromRow(r).toLowerCase() === selectedRodoviaLocal.toLowerCase();
+      });
+    }
+    var syn = syntheticOpenRowIfNeeded(tipo);
+    var allForTipo = syn ? [syn].concat(baseRows) : baseRows;
+    var filtered = filterSqlRows(allForTipo, q);
+    if (badge) {
+      badge.textContent = filtered.length + ' linha' + (filtered.length === 1 ? '' : 's');
+    }
+    if (metaEl) {
+      if (!allForTipo.length) metaEl.textContent = '';
+      else if (filtered.length === allForTipo.length) {
+        metaEl.textContent = 'Todas as ' + allForTipo.length + ' visíveis';
+      } else {
+        metaEl.textContent = filtered.length + ' de ' + allForTipo.length + ' (filtro ativo)';
+      }
+    }
+    wrap.innerHTML = '';
+    if (!allForTipo.length) {
+      wrap.appendChild(dbEmptyState(
+        'Sem rodadas para este evento',
+        'Quando o watcher registrar mercados RESOLVED na Palpita, os resultados oficiais aparecem aqui. O mercado OPEN atual (snapshot Palpita) aparece como primeira linha «em curso» quando ainda não há resultado na base.'
+      ));
+      return;
+    }
+    if (!filtered.length) {
+      wrap.appendChild(dbEmptyState(
+        'Nenhuma linha corresponde ao filtro',
+        'Tenta outras palavras-chave ou limpa o campo de pesquisa.'
+      ));
+      return;
+    }
+    var colPorMin = (tipo === 'rua' || tipo === 'rodovia') ? '<th>Por minuto</th>' : '';
+    var colValFinal = (tipo === 'rua' || tipo === 'rodovia')
+      ? '<th title="Contagem oficial metadata.valueFinal quando o mercado encerra">Valor final</th>'
+      : '';
+    var colAcerto = (tipo === 'rua' || tipo === 'rodovia' || tipo === 'bitcoin')
+      ? '<th title="Entrada (perna com maior probabilidade) = resultado oficial? SIM = acerto, NÃO = erro">Acertos</th>'
+      : '';
+    var tb = el('table', 'tbl-res');
+    tb.innerHTML = '<thead><tr>' +
+      '<th>Data</th><th>Hora</th><th>Mercado</th><th>Abre</th><th>Fecha</th>' +
+      '<th>Mais de</th><th>Até</th><th>Resultado</th>' + colAcerto + colPorMin + colValFinal +
+      '</tr></thead><tbody></tbody>';
+    var tbody = tb.querySelector('tbody');
+    filtered.forEach(function (row) {
+      var tr = el('tr', row._mercado_aberto ? 'row-mercado-aberto' : null, '');
+      var rt = resolveRowTimes(row, tipo);
+      var reg = splitDateTimeParts(rt.criadoIso);
+      var labs = resolveMaisAteLabels(row, tipo);
+      var tdPorMin = (tipo === 'rua' || tipo === 'rodovia')
+        ? ('<td>' + porMinutoCellHtml(row, tipo) + '</td>')
+        : '';
+      var tdValFinal = (tipo === 'rua' || tipo === 'rodovia')
+        ? ('<td>' + metadataValueFinalCellHtml(row) + '</td>')
+        : '';
+      var tdAcerto = (tipo === 'rua' || tipo === 'rodovia' || tipo === 'bitcoin') ? ('<td>' + acertoAnaliseCellHtml(row) + '</td>') : '';
+      var mercadoHtml = '#' + escapeHtml(String(row.market_id)) +
+        (row._mercado_aberto ? ' <span style="font-size:10px;color:var(--muted)">(em curso)</span>' : '');
+      tr.innerHTML =
+        '<td class="cell-dt">' + escapeHtml(reg.d) + '</td>' +
+        '<td class="cell-dt">' + escapeHtml(reg.t) + '</td>' +
+        '<td class="cell-num">' + mercadoHtml + '</td>' +
+        '<td>' + cellDateTimeStack(rt.abreIso) + '</td>' +
+        '<td>' + cellDateTimeStack(rt.fechaIso) + '</td>' +
+        '<td class="cell-strong">' + escapeHtml(labs.mais) + '</td>' +
+        '<td class="cell-strong">' + escapeHtml(labs.ate) + '</td>' +
+        '<td>' + resultadoCellHtml(row) + '</td>' +
+        tdAcerto +
+        tdPorMin +
+        tdValFinal;
+      tbody.appendChild(tr);
+    });
+    wrap.appendChild(tb);
+  }
+
+  function renderChromaPaneFromCache(tipo) {
+    var wrap = document.getElementById('db-chroma-' + tipo);
+    var metaEl = document.getElementById('db-meta-chroma-' + tipo);
+    var badge = document.getElementById('db-count-chroma-' + tipo);
+    var inp = document.getElementById('db-filter-chroma-' + tipo);
+    var q = inp ? inp.value : '';
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    var err = hubDbCache.chromaErr[tipo];
+    if (err) {
+      var er = el('div', 'db-error', 'ChromaDB indisponível: ' + escapeHtml(err));
+      wrap.appendChild(er);
+      if (badge) badge.textContent = '—';
+      if (metaEl) metaEl.textContent = '';
+      return;
+    }
+    var list = hubDbCache.chroma[tipo] || [];
+    var filtered = filterChromaRows(list, q);
+    if (badge) {
+      badge.textContent = filtered.length + ' nota' + (filtered.length === 1 ? '' : 's');
+    }
+    if (metaEl) {
+      if (!list.length) metaEl.textContent = '';
+      else if (filtered.length === list.length) metaEl.textContent = 'Todas as ' + list.length + ' visíveis';
+      else metaEl.textContent = filtered.length + ' de ' + list.length + ' (filtro ativo)';
+    }
+    if (!list.length) {
+      wrap.appendChild(dbEmptyState(
+        'Nenhuma nota gravada',
+        'No separador Eventos, abre este tipo e usa «Salvar no banco vetorial» para criar entradas pesquisáveis.'
+      ));
+      return;
+    }
+    if (!filtered.length) {
+      wrap.appendChild(dbEmptyState(
+        'Nenhuma nota corresponde ao filtro',
+        'Ajusta o texto ou limpa o campo.'
+      ));
+      return;
+    }
+    var preview = 380;
+    filtered.forEach(function (it) {
+      var card = el('div', 'db-chroma-card');
+      var rid = it.id || '';
+      var head = el('div', 'db-chroma-card-head');
+      var headLeft = el('div', 'db-chroma-head-left');
+      var idEl = el('span', 'db-chroma-id', (rid || '—').slice(0, 10) + (rid && rid.length > 10 ? '…' : ''));
+      var tsRaw = it.metadata && it.metadata.ts;
+      var tsStr = tsRaw ? new Date(tsRaw * 1000).toLocaleString('pt-BR') : '—';
+      headLeft.appendChild(idEl);
+      headLeft.appendChild(el('span', 'db-chroma-ts', tsStr));
+      head.appendChild(headLeft);
+      var delCh = el('button', 'db-chroma-del', '🗑');
+      delCh.type = 'button';
+      delCh.title = 'Excluir esta nota';
+      delCh.setAttribute('aria-label', 'Excluir nota do ChromaDB');
+      delCh.onclick = function () {
+        excluirRegistroChroma(tipo, rid, { confirmMsg: 'Excluir esta nota do ChromaDB?' });
+      };
+      head.appendChild(delCh);
+      card.appendChild(head);
+      var m = it.metadata || {};
+      if (m.resposta_curta) {
+        card.appendChild(el('span', 'db-chroma-tag', escapeHtml(String(m.resposta_curta))));
+      }
+      var body = el('div', 'db-chroma-body');
+      var full = it.documento || '';
+      var expanded = false;
+      function applyBody() {
+        if (expanded || full.length <= preview) {
+          body.textContent = full;
+        } else {
+          body.textContent = full.slice(0, preview) + '…';
+        }
+      }
+      applyBody();
+      card.appendChild(body);
+      if (full.length > preview) {
+        var btn = el('button', 'db-chroma-more', 'Mostrar tudo');
+        btn.type = 'button';
+        btn.onclick = function () {
+          expanded = !expanded;
+          applyBody();
+          btn.textContent = expanded ? 'Mostrar menos' : 'Mostrar tudo';
+        };
+        card.appendChild(btn);
+      }
+      wrap.appendChild(card);
+    });
+  }
+
+  function renderDbPane(tipo) {
+    renderSqlPane(tipo);
+    renderChromaPaneFromCache(tipo);
+  }
+
+  function renderAllDbPanes() {
+    DB_TIPOS.forEach(renderDbPane);
+  }
+
+  function getActiveDbTipo() {
+    var b = document.querySelector('[data-db-tipo].active');
+    var t = b ? b.getAttribute('data-db-tipo') : null;
+    return (t && DB_TIPOS.indexOf(t) >= 0) ? t : 'rua';
+  }
+
+  async function refreshDbView(force) {
+    if (resultadosBusy && !force) return;
+    resultadosBusy = true;
+    var gErr = document.getElementById('db-global-err');
+    if (gErr) {
+      gErr.classList.remove('visible');
+      gErr.textContent = '';
+    }
+    try {
+      var activeTipo = getActiveDbTipo();
+      var resultadosByTipo = {};
+      await Promise.all(DB_TIPOS.map(function (tipo) {
+        return fetchWithTimeout('/api/hub/resultados/rodadas?tipo=' + encodeURIComponent(tipo) + '&limite=180', 20000)
+          .then(function (resp) { return resp.json().then(function (cj) { return { resp: resp, cj: cj, tipo: tipo }; }); })
+          .then(function (o) {
+            if (!o.resp.ok) throw new Error(apiErrDetail(o.cj));
+            resultadosByTipo[o.tipo] = o.cj || {};
+          });
+      }));
+      hubDbCache.sqlAll = []
+        .concat((resultadosByTipo.rua && resultadosByTipo.rua.itens) || [])
+        .concat((resultadosByTipo.rodovia && resultadosByTipo.rodovia.itens) || [])
+        .concat((resultadosByTipo.bitcoin && resultadosByTipo.bitcoin.itens) || []);
+      hubDbCache.sqlAll.sort(function (a, b) {
+        var ta = Date.parse((a && (a.criado_em || a.resolved_at || a.round_opens_at)) || '') || 0;
+        var tb = Date.parse((b && (b.criado_em || b.resolved_at || b.round_opens_at)) || '') || 0;
+        return tb - ta;
+      });
+      hubDbCache.estatisticasAnaliseRua =
+        (resultadosByTipo.rua && resultadosByTipo.rua.estatisticas_analise_rua) || hubDbCache.estatisticasAnaliseRua;
+      hubDbCache.analiseMercadoAbertoRua =
+        (resultadosByTipo.rua && resultadosByTipo.rua.analise_mercado_aberto_rua) || hubDbCache.analiseMercadoAbertoRua;
+      hubDbCache.estatisticasAnaliseRodovia =
+        (resultadosByTipo.rodovia && resultadosByTipo.rodovia.estatisticas_analise_rodovia) || hubDbCache.estatisticasAnaliseRodovia;
+      hubDbCache.estatisticasAnaliseBitcoin =
+        (resultadosByTipo.bitcoin && resultadosByTipo.bitcoin.estatisticas_analise_bitcoin) || hubDbCache.estatisticasAnaliseBitcoin;
+      buildRodoviaSubtabs();
+      // SQLite primeiro: a grade Rua/Rodovia/Bitcoin aparece sem esperar Chroma (até 20s × 3).
+      DB_TIPOS.forEach(function (tipo) { renderSqlPane(tipo); });
+      renderHubHeaderStatsByActiveTipo();
+      maybeRefreshRuaAiProbabilidadeFromPoll();
+      maybeRefreshRodoviaAiProbabilidadeFromPoll();
+      maybeRefreshBitcoinAiProbabilidadeFromPoll();
+      if (activeTipo === 'bitcoin') {
+        var outBtc = document.getElementById('db-bitcoin-ai-out');
+        if (outBtc && !outBtc.querySelector('.prob-hero, .prob-analise-box') && !bitcoinProbabilidadeInflight) {
+          loadBitcoinAiProbabilidade();
+        }
+      }
+      await Promise.all(DB_TIPOS.map(function (tipo) {
+        hubDbCache.chromaErr[tipo] = null;
+        return fetchWithTimeout('/api/hub/registros/' + tipo + '?limit=80', 20000)
+          .then(function (resp) { return resp.json().then(function (cj) { return { resp: resp, cj: cj }; }); })
+          .then(function (o) {
+            if (!o.resp.ok) throw new Error(apiErrDetail(o.cj));
+            hubDbCache.chroma[tipo] = o.cj.itens || [];
+          })
+          .catch(function (e) {
+            hubDbCache.chromaErr[tipo] = e.message || String(e);
+            hubDbCache.chroma[tipo] = [];
+          });
+      }));
+      var lu = document.getElementById('db-last-sync');
+      if (lu) lu.textContent = 'Última sincronização: ' + new Date().toLocaleString('pt-BR');
+      renderAllDbPanes();
+    } catch (e) {
+      var msg = e.message || String(e);
+      if (gErr) {
+        gErr.textContent = 'Não foi possível atualizar os resultados oficiais (SQLite): ' + msg;
+        gErr.classList.add('visible');
+      }
+      if (!hubDbCache.sqlAll.length) {
+        DB_TIPOS.forEach(function (tipo) {
+          var w = document.getElementById('db-sql-' + tipo);
+          if (w) {
+            w.innerHTML = '';
+            w.appendChild(el('div', 'db-error', escapeHtml('Falha ao carregar: ' + msg)));
+          }
+        });
+      } else {
+        renderAllDbPanes();
+      }
+    } finally {
+      resultadosBusy = false;
+    }
+  }
+
+  function scheduleDbRefreshLoop() {
+    if (resultadosTimer) clearTimeout(resultadosTimer);
+    var ms = (document.hidden || !isBancoViewVisible() || isConfigViewVisible() || isSimulacaoViewVisible()) ? 2800 : 280;
+    resultadosTimer = setTimeout(function () {
+      refreshDbView();
+      scheduleDbRefreshLoop();
+    }, ms);
+  }
+
+  function renderSimulacaoLab(j) {
+    var out = document.getElementById('sim-aprendizagem-out');
+    if (!out) return;
+    var bl = j.baseline || {};
+    var tiposLab = j.mercado_selecionado ? [j.mercado_selecionado] : ['rua', 'rodovia', 'bitcoin'];
+    var html = '<p style="color:#86efac;margin-bottom:12px">' + escapeHtml(j.aviso || '') + '</p>';
+    var am = j.amostras || {};
+    var amostrasTxt = tiposLab.map(function (t) {
+      var n = am[t];
+      return (t.charAt(0).toUpperCase() + t.slice(1)) + ': ' + (n != null ? n : '—');
+    }).join(' · ');
+    html += '<p style="font-size:12px;color:var(--muted);margin-bottom:12px">Dados analisados — ' + escapeHtml(amostrasTxt) + '</p>';
+    if (j.parametros_configuraveis && j.parametros_configuraveis.nota) {
+      html += '<details style="margin-bottom:12px;font-size:12px;color:var(--muted)"><summary>Parâmetros permitidos</summary>' +
+        '<p style="margin:8px 0;line-height:1.5">' + escapeHtml(j.parametros_configuraveis.nota) + '</p>' +
+        '<ul style="margin:0 0 0 18px;line-height:1.45">';
+      ['rua', 'bitcoin', 'rodovia'].forEach(function (tipo) {
+        var sec = j.parametros_configuraveis[tipo];
+        if (!sec || !sec.chaves) return;
+        html += '<li><strong>' + escapeHtml(tipo) + '</strong>: ' + escapeHtml(sec.chaves.join(', ')) + '</li>';
+      });
+      html += '</ul></details>';
+    }
+    html += '<h3 style="font-size:14px;margin:12px 0 8px;color:#94a3b8">Taxa atual (base)</h3>';
+    html += '<ul style="margin:0 0 14px 18px;font-size:13px;line-height:1.5">';
+    tiposLab.forEach(function (t) {
+      var b = bl[t] || {};
+      html += '<li><strong>' + t + '</strong>: ' + (b.taxa_pct != null ? b.taxa_pct : '—') + '% · n=' +
+        (b.decisoes != null ? b.decisoes : '—') + '</li>';
+    });
+    html += '</ul>';
+    if (j.melhores_por_tipo) {
+      html += '<h3 style="font-size:14px;margin:12px 0 8px;color:#94a3b8">Melhor resultado por mercado</h3><ul style="margin:0 0 14px 18px;font-size:13px">';
+      tiposLab.forEach(function (t) {
+        var m = j.melhores_por_tipo[t];
+        if (m && m.rotulo) {
+          html += '<li style="margin-bottom:8px">' + escapeHtml(m.rotulo) + ' → ' + m.taxa_pct + '%';
+          if (m.delta_vs_baseline_pp != null) html += ' (Δ ' + (m.delta_vs_baseline_pp >= 0 ? '+' : '') + m.delta_vs_baseline_pp + ' pp)';
+          html += '</li>';
+        } else {
+          html += '<li><strong>' + t + '</strong>: —</li>';
+        }
+      });
+      html += '</ul>';
+    }
+    if (Array.isArray(j.sugestoes_parametros) && j.sugestoes_parametros.length) {
+      html += '<h3 style="font-size:14px;margin:12px 0 8px;color:#94a3b8">Sugestão prática</h3>';
+      html += '<ul style="margin:0 0 14px 18px;font-size:13px;line-height:1.5">';
+      j.sugestoes_parametros.forEach(function (s) {
+        var alt = s.alteracoes || {};
+        var keys = Object.keys(alt);
+        var trocas = keys.map(function (k) {
+          var it = alt[k] || {};
+          return k + ': ' + (it.atual || '—') + ' → ' + (it.sugerido || '—');
+        }).join(' | ');
+        html += '<li><strong>' + escapeHtml(String(s.tipo || '').toUpperCase()) + '</strong>: ' +
+          escapeHtml(trocas) + ' · taxa ' + escapeHtml(String(s.taxa_baseline_pct)) + '% → ' +
+          escapeHtml(String(s.taxa_sugerida_pct)) + '% (Δ +' + escapeHtml(String(s.delta_pp)) + ' pp, n=' +
+          escapeHtml(String(s.decisoes)) + ')</li>';
+      });
+      html += '</ul>';
+    } else {
+      html += '<p style="font-size:12px;color:var(--muted);margin:0 0 12px">Nesta execução, nenhuma combinação foi melhor que a configuração atual.</p>';
+    }
+    if (j.grade_faixas && j.grade_faixas.descricao) {
+      html += '<p style="font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.5">' + escapeHtml(j.grade_faixas.descricao) + '</p>';
+    }
+    if (j.insights_correlacao && j.insights_correlacao.length) {
+      html += '<h3 style="font-size:14px;margin:14px 0 8px;color:#94a3b8">Observações por contexto</h3><ul style="margin:0 0 14px 18px;font-size:13px;line-height:1.45">';
+      j.insights_correlacao.forEach(function (s) {
+        html += '<li style="margin-bottom:6px">' + escapeHtml(s) + '</li>';
+      });
+      html += '</ul>';
+    }
+    function fmtMelhorLab(m, tipo) {
+      if (!m) return '—';
+      if (tipo === 'rodovia') {
+        return 'peso ' + m.peso_regime + ' · min_reg ' + m.min_reg + ' · inv ' + (m.invert ? 'sim' : 'não') +
+          ' → ' + m.taxa_pct + '% (n=' + (m.decisoes != null ? m.decisoes : '—') + ')' +
+          (m.delta_vs_baseline_pp != null ? ' · Δ ' + (m.delta_vs_baseline_pp >= 0 ? '+' : '') + m.delta_vs_baseline_pp + ' pp' : '');
+      }
+      return 'margem ' + m.margin + ' · inv ' + (m.invert ? 'sim' : 'não') +
+        ' → ' + m.taxa_pct + '% (n=' + (m.decisoes != null ? m.decisoes : '—') + ')' +
+        (m.delta_vs_baseline_pp != null ? ' · Δ ' + (m.delta_vs_baseline_pp >= 0 ? '+' : '') + m.delta_vs_baseline_pp + ' pp' : '');
+    }
+    function fmtRangesLab(r, tipo) {
+      if (!r || typeof r !== 'object') return '—';
+      var parts = [];
+      if (r.margin && r.margin.min != null && r.margin.max != null) {
+        parts.push('margem [' + r.margin.min + ' … ' + r.margin.max + ']');
+      }
+      if (r.peso_regime && r.peso_regime.min != null && r.peso_regime.max != null) {
+        parts.push('peso [' + r.peso_regime.min + ' … ' + r.peso_regime.max + ']');
+      }
+      if (r.min_reg && r.min_reg.min != null && r.min_reg.max != null) {
+        parts.push('min_reg [' + r.min_reg.min + ' … ' + r.min_reg.max + ']');
+      }
+      if (r.invert && r.invert.maioria != null) {
+        parts.push('inversão maioritária: ' + (r.invert.maioria === null ? 'empate' : (r.invert.maioria ? 'sim' : 'não')));
+      }
+      return parts.length ? parts.join(' · ') : '—';
+    }
+    if (j.faixas_por_tipo) {
+      html += '<h3 style="font-size:14px;margin:14px 0 8px;color:#94a3b8">Resultado por faixa</h3>';
+      var ordFaixas = j.mercado_selecionado ? [j.mercado_selecionado] : ['rua', 'bitcoin', 'rodovia'];
+      ordFaixas.forEach(function (tipo) {
+        var rows = j.faixas_por_tipo[tipo];
+        if (!rows || !rows.length) return;
+        html += '<h4 style="font-size:13px;margin:12px 0 6px;color:#a8b3c4;text-transform:capitalize">' + escapeHtml(tipo) + '</h4>';
+        html += '<div style="overflow:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:10px">';
+        html += '<table class="tbl-res" style="width:100%;min-width:640px;font-size:12px"><thead><tr>' +
+          '<th>Contexto</th><th>Amostras</th><th>Taxa base %</th><th>Melhor teste</th><th>Faixa recomendada</th></tr></thead><tbody>';
+        rows.forEach(function (row) {
+          html += '<tr><td class="cell-strong" style="max-width:220px">' + escapeHtml(row.rotulo_contexto || row.faixa_id || '') + '</td>' +
+            '<td>' + (row.n_linhas_faixa != null ? row.n_linhas_faixa : '—') + '</td>' +
+            '<td>' + (row.baseline_historico_pct != null ? row.baseline_historico_pct : '—') + '</td>' +
+            '<td style="max-width:280px;white-space:normal">' + escapeHtml(fmtMelhorLab(row.melhor, tipo)) + '</td>' +
+            '<td style="max-width:260px;white-space:normal">' + escapeHtml(fmtRangesLab(row.ranges_acertivos, tipo)) + '</td></tr>';
+        });
+        html += '</tbody></table></div>';
+      });
+    }
+    if (j.varredura_indicadores && typeof j.varredura_indicadores === 'object') {
+      html += '<h3 style="font-size:14px;margin:14px 0 8px;color:#94a3b8">Varredura indicador a indicador</h3>';
+      html += '<p style="font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.5">' +
+        'Um parâmetro de cada vez; Δ refere-se ao baseline da própria secção (modelo local Rua ou ENV atual Rodovia/Bitcoin).</p>';
+      html += '<div style="overflow:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:12px">';
+      html += '<table class="tbl-res" style="width:100%;min-width:760px;font-size:12px"><thead><tr>' +
+        '<th>Mercado</th><th>Indicador</th><th>Melhor valor</th><th>Taxa %</th><th>Δ baseline sec.</th><th>Pior Δ</th><th>Mudanças</th><th>Candidatos</th></tr></thead><tbody>';
+      ['rua', 'rodovia', 'bitcoin'].forEach(function (tk) {
+        var sec = j.varredura_indicadores[tk];
+        if (!sec || !sec.por_indicador || !sec.por_indicador.length) return;
+        sec.por_indicador.forEach(function (pi) {
+          var m = pi.melhor || {};
+          var tx = (m.taxa_pct != null) ? m.taxa_pct : '—';
+          var dm = (pi.delta_melhor_pp != null) ? pi.delta_melhor_pp : m.delta_vs_baseline_local_pp;
+          var dlt = (dm != null && dm !== '')
+            ? ((Number(dm) >= 0 ? '+' : '') + dm)
+            : '—';
+          var p = pi.pior || {};
+          var dp = (pi.delta_pior_pp != null) ? pi.delta_pior_pp : p.delta_vs_baseline_local_pp;
+          var dltPior = (dp != null && dp !== '')
+            ? ((Number(dp) >= 0 ? '+' : '') + dp)
+            : '—';
+          var mudRaw = (pi.mudancas_no_melhor != null) ? pi.mudancas_no_melhor : m.mudancas_vs_baseline;
+          var mud = (mudRaw != null && mudRaw !== '') ? mudRaw : '—';
+          var rs = pi.resumo_execucao || {};
+          var nc = (pi.n_candidatos != null) ? pi.n_candidatos : ((rs.n_candidatos != null) ? rs.n_candidatos : '—');
+          html += '<tr><td style="text-transform:capitalize">' + escapeHtml(tk) + '</td><td class="cell-strong">' +
+            escapeHtml(pi.chave || '') + '</td><td>' + escapeHtml(String(m.valor != null ? m.valor : '—')) +
+            '</td><td>' + escapeHtml(String(tx)) + '</td><td>' + escapeHtml(String(dlt)) +
+            '</td><td>' + escapeHtml(String(dltPior)) + '</td><td>' + escapeHtml(String(mud)) +
+            '</td><td>' + escapeHtml(String(nc)) + '</td></tr>';
+        });
+      });
+      html += '</tbody></table></div>';
+    }
+    html += '<h3 style="font-size:14px;margin:12px 0 8px;color:#94a3b8">Todos os testes</h3>';
+    html += '<div style="overflow:auto;border:1px solid var(--border);border-radius:8px;max-height:min(50vh,420px)">';
+    html += '<table class="tbl-res" style="width:100%;min-width:520px"><thead><tr><th>Mercado</th><th>Teste</th><th>Taxa %</th><th>Amostras</th><th>Dif. pp</th></tr></thead><tbody>';
+    (j.trials || []).forEach(function (tr) {
+      html += '<tr><td>' + escapeHtml(tr.alvo) + '</td><td class="cell-strong" style="max-width:280px">' +
+        escapeHtml(tr.rotulo) + '</td><td>' + tr.taxa_pct + '</td><td>' + tr.decisoes + '</td><td>' +
+        (tr.delta_vs_baseline_pp != null ? (tr.delta_vs_baseline_pp >= 0 ? '+' : '') + tr.delta_vs_baseline_pp : '—') +
+        '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    if (j.relatorio_ia) {
+      html += '<h3 style="font-size:14px;margin:18px 0 8px;color:#94a3b8">Relatório IA' +
+        (j.relatorio_fonte ? ' <span style="color:#64748b">(' + escapeHtml(j.relatorio_fonte) + ')</span>' : '') +
+        '</h3>';
+      html += '<pre style="white-space:pre-wrap;font-size:13px;line-height:1.55;color:var(--text);background:var(--surface);padding:14px;border-radius:8px;border:1px solid var(--border)">' +
+        escapeHtml(j.relatorio_ia) + '</pre>';
+    }
+    out.innerHTML = html;
+  }
+
+  function runSimulacaoLab() {
+    var st = document.getElementById('sim-aprendizagem-status');
+    var out = document.getElementById('sim-aprendizagem-out');
+    var limEl = document.getElementById('sim-limite-tipo');
+    var btn = document.getElementById('btn-simulacao-lab');
+    var lim = limEl ? Math.max(50, Math.min(800, parseInt(limEl.value, 10) || 350)) : 350;
+    if (limEl) limEl.value = String(lim);
+    var mercEl = document.getElementById('sim-mercado-lab');
+    var merc = mercEl ? String(mercEl.value || '').trim() : '';
+    if (st) st.textContent = 'Executando laboratório offline…';
+    if (out) out.innerHTML = '<span style="color:var(--muted)">Processando…</span>';
+    if (btn) btn.disabled = true;
+    var runId = String(Date.now()) + '_' + Math.random().toString(36).slice(2, 8);
+    var url = '/api/simulacao/lab/executar?limite_por_tipo=' + encodeURIComponent(lim);
+    if (merc) url += '&mercado=' + encodeURIComponent(merc);
+    url += '&run_id=' + encodeURIComponent(runId);
+    fetch(url, { method: 'POST', credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (j) {
+        var execRef = j && j.execution_id ? (' · exec=' + String(j.execution_id)) : '';
+        if (st) st.textContent = 'Concluído — ' + new Date().toLocaleString('pt-BR') + execRef;
+        renderSimulacaoLab(j);
+      })
+      .catch(function (e) {
+        if (st) st.textContent = '';
+        if (out) out.innerHTML = '<span style="color:#f87171">Erro: ' + escapeHtml(String(e)) + '</span>';
+      })
+      .finally(function () {
+        if (btn) btn.disabled = false;
+      });
+  }
+
+  function setupDbFilters() {
+    document.querySelectorAll('.db-filter-sql').forEach(function (inp) {
+      var tipo = inp.getAttribute('data-tipo');
+      var run = debounce(function () { renderSqlPane(tipo); }, 180);
+      inp.addEventListener('input', run);
+      inp.addEventListener('search', function () { renderSqlPane(tipo); });
+    });
+    document.querySelectorAll('.db-filter-chroma').forEach(function (inp) {
+      var tipo = inp.getAttribute('data-tipo');
+      var run = debounce(function () { renderChromaPaneFromCache(tipo); }, 180);
+      inp.addEventListener('input', run);
+      inp.addEventListener('search', function () { renderChromaPaneFromCache(tipo); });
+    });
+  }
+
+  function hubPathForMain(main) {
+    if (main === 'banco') return '/dados';
+    if (main === 'config') return '/configuracoes';
+    if (main === 'simulacao') return '/simulacao';
+    return '/eventos';
+  }
+
+  function hubMainFromPathname() {
+    var path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+    if (path === '/dados') return 'banco';
+    if (path === '/configuracoes') return 'config';
+    if (path === '/simulacao') return 'simulacao';
+    if (path === '/chat') return 'eventos';
+    return 'eventos';
+  }
+
+  function setHubMainDom(main) {
+    document.querySelectorAll('[data-hub-main]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-hub-main') === main);
+    });
+    var ev = document.getElementById('view-eventos');
+    var bc = document.getElementById('view-banco');
+    var sim = document.getElementById('view-simulacao');
+    var cfg = document.getElementById('view-config');
+    var topStatus = document.getElementById('hub-top-status');
+    if (topStatus) topStatus.style.display = (main === 'config') ? '' : 'none';
+    if (main === 'banco') {
+      if (ev) ev.classList.add('hub-view-hidden');
+      if (bc) bc.classList.remove('hub-view-hidden');
+      if (sim) sim.classList.add('hub-view-hidden');
+      if (cfg) cfg.classList.add('hub-view-hidden');
+    } else if (main === 'config') {
+      if (ev) ev.classList.add('hub-view-hidden');
+      if (bc) bc.classList.add('hub-view-hidden');
+      if (sim) sim.classList.add('hub-view-hidden');
+      if (cfg) cfg.classList.remove('hub-view-hidden');
+    } else if (main === 'simulacao') {
+      if (ev) ev.classList.add('hub-view-hidden');
+      if (bc) bc.classList.add('hub-view-hidden');
+      if (sim) sim.classList.remove('hub-view-hidden');
+      if (cfg) cfg.classList.add('hub-view-hidden');
+    } else {
+      if (ev) ev.classList.remove('hub-view-hidden');
+      if (bc) bc.classList.add('hub-view-hidden');
+      if (sim) sim.classList.add('hub-view-hidden');
+      if (cfg) cfg.classList.add('hub-view-hidden');
+    }
+  }
+
+  function applyHubMainFromPathname() {
+    setHubMainDom(hubMainFromPathname());
+  }
+
+  function setupHubMainTabs() {
+    document.querySelectorAll('[data-hub-main]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        var main = btn.getAttribute('data-hub-main');
+        setHubMainDom(main);
+        renderHubHeaderStatsByActiveTipo();
+        try {
+          history.pushState({ hubMain: main }, '', hubPathForMain(main));
+        } catch (err) {}
+        if (main === 'banco') refreshDbView();
+        else if (main === 'eventos') loadSnapshot();
+        scheduleDbRefreshLoop();
+      });
+    });
+    window.addEventListener('popstate', function () {
+      applyHubMainFromPathname();
+      renderHubHeaderStatsByActiveTipo();
+      if (isBancoViewVisible()) refreshDbView();
+      else if (!isConfigViewVisible() && !isSimulacaoViewVisible()) loadSnapshot();
+      scheduleDbRefreshLoop();
+    });
+  }
+
+  function setupDbSubTabs() {
+    document.querySelectorAll('[data-db-tipo]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var tipo = btn.getAttribute('data-db-tipo');
+        document.querySelectorAll('[data-db-tipo]').forEach(function (b) {
+          var on = b.getAttribute('data-db-tipo') === tipo;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        document.querySelectorAll('.db-pane').forEach(function (pane) {
+          pane.classList.toggle('active', pane.getAttribute('data-pane') === tipo);
+        });
+        renderHubHeaderStatsByActiveTipo();
+        if (isBancoViewVisible()) refreshDbView(true);
+        if (tipo === 'rua' && isBancoViewVisible()) maybeRefreshRuaAiProbabilidadeFromPoll();
+        if (tipo === 'rodovia' && isBancoViewVisible()) {
+          buildRodoviaSubtabs();
+          loadRodoviaAiProbabilidade();
+        }
+        if (tipo === 'bitcoin' && isBancoViewVisible()) loadBitcoinAiProbabilidade();
+      });
+    });
+  }
+
+  function renderCards(list) {
+    eventos = list;
+    var grid = document.getElementById('cards');
+    grid.innerHTML = '';
+    renderEventosOverview(eventos);
+    eventos.forEach(function (ev) {
+      var c = el('article', 'card');
+      c.appendChild(el('h2', null, 'Evento'));
+      c.appendChild(el('div', 'titulo', ev.titulo));
+      c.appendChild(el('div', 'duracao', ev.duracao_label));
+      c.appendChild(el('div', 'pergunta', ev.pergunta));
+      if (ev.palpita && ev.palpita.mercado) {
+        var pm = ev.palpita.mercado;
+        var meta = el('div', 'meta-api');
+        meta.innerHTML = 'API <span class="badge-live">ao vivo</span><br>#<strong>' +
+          escapeHtml(String(ev.palpita.market_id)) + '</strong> · fecha BRT <strong>' +
+          escapeHtml(fmtIso(pm.closesAt)) + '</strong>';
+        c.appendChild(meta);
+        var la = el('a', null, 'Ver no Palpita');
+        la.href = ev.palpita.live_url || '#';
+        la.target = '_blank';
+        la.rel = 'noopener';
+        la.style.cssText = 'font-size:12px;margin-bottom:10px;display:inline-block';
+        c.appendChild(la);
+      } else {
+        c.appendChild(el('div', 'meta-api', 'API: mercado não encontrado na listagem OPEN.'));
+      }
+      var b = el('button', null, 'Abrir painel (notas + dados ao vivo)');
+      b.type = 'button';
+      b.onclick = function () {
+        fecharPainel();
+        buildPanel(ev.id, ev);
+        document.getElementById('panel-' + ev.id).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      };
+      c.appendChild(b);
+      grid.appendChild(c);
+    });
+  }
+
+  function renderEventosOverview(list) {
+    var openCountEl = document.getElementById('ev-open-count');
+    var openIdsEl = document.getElementById('ev-open-ids');
+    var nextCloseEl = document.getElementById('ev-next-close');
+    if (!openCountEl || !openIdsEl || !nextCloseEl) return;
+    var evs = Array.isArray(list) ? list : [];
+    var open = evs.filter(function (ev) { return !!(ev && ev.palpita && ev.palpita.mercado); });
+    openCountEl.textContent = String(open.length) + ' / 3';
+    var ids = open.map(function (ev) { return ev.id + ' #' + String(ev.palpita.market_id); });
+    openIdsEl.textContent = ids.length ? ids.join(' · ') : 'sem OPEN agora';
+    var closes = open.map(function (ev) {
+      var c = ev && ev.palpita && ev.palpita.mercado ? ev.palpita.mercado.closesAt : null;
+      var t = c ? Date.parse(c) : NaN;
+      return isNaN(t) ? null : { ts: t, tipo: ev.id, iso: c };
+    }).filter(Boolean).sort(function (a, b) { return a.ts - b.ts; });
+    if (!closes.length) {
+      nextCloseEl.textContent = '—';
+      return;
+    }
+    var n = closes[0];
+    nextCloseEl.textContent = n.tipo + ' · ' + fmtIso(n.iso);
+  }
+
+  async function loadSnapshot() {
+    if (snapshotBusy) return;
+    snapshotBusy = true;
+    var foot = document.getElementById('snapshot-foot');
+    var stEl = document.getElementById('snapshot-status');
+    try {
+      var r = await fetchWithTimeout('/api/hub/palpita/snapshot?orderbook_limit=10', SNAPSHOT_FETCH_MS);
+      var j = await r.json();
+      if (!r.ok) throw new Error(j.detail || r.statusText);
+      var openTipo = null;
+      document.querySelectorAll('.panel.active').forEach(function (pn) {
+        openTipo = pn.getAttribute('data-tipo');
+      });
+      var preserveTx = '';
+      var preserveRc = '';
+      if (openTipo) {
+        var txPrev = document.getElementById('tx-' + openTipo);
+        var rcPrev = document.getElementById('rc-' + openTipo);
+        if (txPrev) preserveTx = txPrev.value;
+        if (rcPrev) preserveRc = rcPrev.value;
+      }
+      renderCards(j.eventos || []);
+      hubDbCache.snapshotEvento = {};
+      hubDbCache.openMarketByTipo = {};
+      (j.eventos || []).forEach(function (ev) {
+        hubDbCache.snapshotEvento[ev.id] = ev;
+        if (ev.palpita && ev.palpita.market_id != null) {
+          hubDbCache.openMarketByTipo[ev.id] = ev.palpita.market_id;
+        }
+      });
+      var localOpenRodovia = rodoviaLocalFromSnapshotOpen();
+      if (localOpenRodovia && localOpenRodovia.toLowerCase() !== String(selectedRodoviaLocal || '').toLowerCase()) {
+        selectedRodoviaLocal = localOpenRodovia;
+      }
+      var openMudou = DB_TIPOS.some(function (t) {
+        var prev = lastSnapshotOpenIdsByTipo[t];
+        var now = hubDbCache.openMarketByTipo[t] != null ? String(hubDbCache.openMarketByTipo[t]) : null;
+        lastSnapshotOpenIdsByTipo[t] = now;
+        return prev !== now;
+      });
+      if (isBancoViewVisible()) renderAllDbPanes();
+      maybeRefreshRuaAiProbabilidadeFromPoll();
+      buildRodoviaSubtabs();
+      maybeRefreshRodoviaAiProbabilidadeFromPoll();
+      maybeRefreshBitcoinAiProbabilidadeFromPoll();
+      if (openMudou && isBancoViewVisible()) {
+        // Mercado abriu/virou de rodada: força sincronização imediata da listagem/BD sem F5.
+        refreshDbView(true);
+      }
+      if (openTipo) {
+        var evOpen = eventos.filter(function (e) { return e.id === openTipo; })[0];
+        if (evOpen) {
+          buildPanel(openTipo, evOpen);
+          var txN = document.getElementById('tx-' + openTipo);
+          var rcN = document.getElementById('rc-' + openTipo);
+          if (txN) txN.value = preserveTx;
+          if (rcN) rcN.value = preserveRc;
+        }
+      }
+      if (stEl) {
+        var ms = j.latencia_ms != null ? j.latencia_ms + ' ms · ' : '';
+        stEl.innerHTML = '<span style="color:var(--ok)">● Palpita</span> — ' + ms + 'fonte <code>' +
+          escapeHtml(j.fonte || '') + '</code>';
+      }
+      if (foot) {
+        foot.innerHTML = 'Atualização automática a cada ' + (HUB_REFRESH_MS / 1000) + 's — não precisa de F5. ' +
+          '<a href="https://app.palpita.io/docs#tag/public/GET/orderbook" target="_blank" rel="noopener">Documentação orderbook</a>';
+      }
+      if (j.avisos && j.avisos.length && stEl) {
+        stEl.innerHTML += '<br><span style="color:#ffd600">' + escapeHtml(j.avisos.join(' ')) + '</span>';
+      }
+    } catch (e) {
+      if (stEl) stEl.innerHTML = '<span style="color:#ff8a80">● Palpita indisponível</span> — ' + escapeHtml(String(e.message || e));
+      var r2 = await fetchWithTimeout('/api/hub/eventos', 20000);
+      var j2 = await r2.json();
+      renderCards(j2.eventos || []);
+      hubDbCache.snapshotEvento = {};
+      hubDbCache.openMarketByTipo = {};
+      if (isBancoViewVisible()) renderAllDbPanes();
+      if (foot) foot.textContent = 'Modo offline: definições estáticas. Corrija rede ou PALPITA_PUBLIC_API_BASE.';
+    } finally {
+      snapshotBusy = false;
+    }
+  }
+
+  async function excluirRegistroChroma(tipo, registroId, options) {
+    options = options || {};
+    if (!registroId) return false;
+    if (!confirm(options.confirmMsg || 'Excluir esta nota do ChromaDB?')) return false;
+    try {
+      var qs = new URLSearchParams({ tipo: tipo, id: registroId });
+      var r = await fetch('/api/hub/registro-item?' + qs.toString(), { method: 'DELETE' });
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(apiErrDetail(j));
+      hubDbCache.chroma[tipo] = (hubDbCache.chroma[tipo] || []).filter(function (x) { return x.id !== registroId; });
+      hubDbCache.chromaErr[tipo] = null;
+      if (isBancoViewVisible()) renderChromaPaneFromCache(tipo);
+      if (typeof options.onSuccess === 'function') options.onSuccess();
+      return true;
+    } catch (e) {
+      alert('Não foi possível excluir: ' + (e.message || e));
+      return false;
+    }
+  }
+
+  async function excluirTodosChromaTipo(tipo, titulo) {
+    var label = titulo || tipo;
+    if (!confirm('Apagar TODAS as notas ChromaDB de «' + label + '»? Esta ação é irreversível.')) return;
+    try {
+      var r = await fetch('/api/hub/registros/' + encodeURIComponent(tipo) + '/todos', { method: 'DELETE' });
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(apiErrDetail(j));
+      hubDbCache.chroma[tipo] = [];
+      hubDbCache.chromaErr[tipo] = null;
+      if (isBancoViewVisible()) renderChromaPaneFromCache(tipo);
+      var panel = document.getElementById('panel-' + tipo);
+      if (panel && panel.classList.contains('active')) carregarLista(tipo);
+    } catch (e) {
+      alert('Não foi possível apagar as notas: ' + (e.message || e));
+    }
+  }
+
+  function prettyTipoLabel(tipo) {
+    if (tipo === 'rua') return 'Rua';
+    if (tipo === 'bitcoin') return 'Bitcoin';
+    if (tipo === 'rodovia') return 'Rodovia';
+    return tipo;
+  }
+
+  function toggleRuaResetModal(show, tipo) {
+    var m = document.getElementById('rua-reset-modal');
+    if (!m) return;
+    if (tipo) resetTipoSelecionado = tipo;
+    var t = prettyTipoLabel(resetTipoSelecionado);
+    var ttl = document.getElementById('rua-reset-title');
+    var dsc = document.getElementById('rua-reset-desc');
+    if (ttl) ttl.textContent = 'Apagar todos os dados de ' + t + '?';
+    if (dsc) dsc.textContent = 'Serão removidos resultados oficiais, histórico/estudos e notas vetoriais de ' + t + ', exceto o último registro oficial (SQLite) e a última nota Chroma do mesmo evento — para evitar estado vazio. O resto não pode ser recuperado.';
+    if (show) {
+      m.hidden = false;
+      m.classList.add('active');
+    } else {
+      m.classList.remove('active');
+      m.hidden = true;
+    }
+  }
+
+  async function apagarTodosDadosTipo(tipo) {
+    var t = tipo || resetTipoSelecionado || 'rua';
+    var lbl = prettyTipoLabel(t);
+    try {
+      var tries = [
+        '/api/hub/reset-dados/' + encodeURIComponent(t)
+      ];
+      if (t === 'rua') tries.push('/api/hub/rua/reset-dados'); // compatibilidade legado
+      var r = null;
+      var j = {};
+      var ok = false;
+      var lastErr = '';
+      for (var i = 0; i < tries.length; i++) {
+        r = await fetch(tries[i], { method: 'DELETE' });
+        j = await r.json().catch(function () { return {}; });
+        if (r.ok) {
+          ok = true;
+          break;
+        }
+        lastErr = apiErrDetail(j);
+        if (r.status !== 404) break; // erro real; não faz sentido tentar outra rota
+      }
+      if (!ok) {
+        if (r && r.status === 404) {
+          throw new Error('Endpoint de reset não encontrado no backend em execução. Reinicie o run_bot.py para carregar as rotas novas.');
+        }
+        throw new Error(lastErr || 'Falha ao apagar dados.');
+      }
+      hubDbCache.sql = [];
+      if (hubDbCache.chroma[t]) hubDbCache.chroma[t] = [];
+      if (hubDbCache.chromaErr[t] !== undefined) hubDbCache.chromaErr[t] = null;
+      if (t === 'rua') {
+        lastRuaProbLoadedMarketId = null;
+        var out = document.getElementById('db-rua-ai-out');
+        if (out) out.innerHTML = '<span style="color:var(--muted)">Dados da Rua foram apagados.</span>';
+      }
+      if (t === 'rodovia') {
+        lastRodoviaProbLoadedMarketId = null;
+        var outR = document.getElementById('db-rodovia-ai-out');
+        if (outR) outR.innerHTML = '<span style="color:var(--muted)">Dados de Rodovia foram apagados.</span>';
+      }
+      if (t === 'bitcoin') {
+        lastBitcoinProbLoadedMarketId = null;
+        var outB = document.getElementById('db-bitcoin-ai-out');
+        if (outB) outB.innerHTML = '<span style="color:var(--muted)">Dados de Bitcoin foram apagados.</span>';
+      }
+      await refreshDbView(true);
+      var sq = j.sqlite || {};
+      var msg = 'Dados de ' + lbl + ' reduzidos. Linhas removidas (SQLite)=' +
+        (sq.total != null ? sq.total : 0) +
+        ', notas Chroma removidas=' + String(j.chroma_removidos || 0);
+      if (sq.preservado_market_id != null) {
+        msg += '. Mantido mercado oficial #' + String(sq.preservado_market_id) + ' (último registro).';
+      }
+      if (j.chroma_id_preservado) {
+        msg += ' Mantida 1 nota Chroma (a mais recente).';
+      }
+      alert(msg);
+    } catch (e) {
+      alert('Falha ao apagar dados de ' + lbl + ': ' + (e.message || e));
+    }
+  }
+
+  async function loadRuaAiProbabilidade() {
+    var out = document.getElementById('db-rua-ai-out');
+    if (!out) return;
+    if (ruaProbabilidadeInflight) return;
+    ruaProbabilidadeInflight = true;
+    var curMid = getRuaMercadoEmCursoMarketId();
+    // Mantém o conteúdo atual estável enquanto atualiza em background (sem "piscar").
+    try {
+      var r = await fetchWithTimeout('/api/hub/rua/probabilidade-proximo?limite_historico=400', 25000);
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(apiErrDetail(j));
+      ensureOpenRowFromProbabilidadeMaisAte('rua', j);
+      var mc = j.mercado_contexto && j.mercado_contexto.market_id;
+      if (mc != null) lastRuaProbLoadedMarketId = String(mc);
+      var pm = (j.probabilidade_mais_de != null) ? (Number(j.probabilidade_mais_de) * 100).toFixed(1) : '—';
+      var pa = (j.probabilidade_ate != null) ? (Number(j.probabilidade_ate) * 100).toFixed(1) : '—';
+      var px = j.proximo_mercado || {};
+      var md = px.mais_de != null ? px.mais_de : '?';
+      var at = px.ate != null ? px.ate : '?';
+      var resumo = j.resumo_pt ? escapeHtml(j.resumo_pt) : '';
+      var aviso = j.aviso ? '<div class="prob-meta">' + escapeHtml(j.aviso) + '</div>' : '';
+      var ent = j.entrada || {};
+      var entradaBox = '';
+      if (ent.rotulo && ent.percentual != null && ent.lado !== 'empate') {
+        entradaBox =
+          '<div class="prob-entrada">' +
+          '<div class="prob-entrada-kicker">Entrada</div>' +
+          '<div class="prob-entrada-body">«' + escapeHtml(String(ent.rotulo)) + '» — ' +
+          escapeHtml(String(ent.percentual)) + '%</div>' +
+          '</div>';
+      } else if (ent.lado === 'empate') {
+        entradaBox =
+          '<div class="prob-entrada">' +
+          '<div class="prob-entrada-kicker">Entrada</div>' +
+          '<div class="prob-entrada-body">Empate 50/50 entre pernas — sem entrada preferida.</div></div>';
+      }
+      var blocoHero =
+        '<div class="prob-hero">' +
+        entradaBox +
+        '<div class="prob-hero-kicker">Análise — probabilidade nesta rodada</div>' +
+        '<p class="prob-hero-lead">Quem vence <strong>esta</strong> rodada aberta? Estimativa da probabilidade de cada perna ser a <strong>vencedora ao fecho</strong> (os % devem somar ~100%).</p>' +
+        '<ul class="prob-hero-list">' +
+        '<li><span class="prob-hero-pill">«Mais de ' + escapeHtml(String(md)) + '»</span> <span>ganhar nesta rodada:</span> <strong class="prob-val">' + pm + '%</strong></li>' +
+        '<li><span class="prob-hero-pill">«Até ' + escapeHtml(String(at)) + '»</span> <span>ganhar nesta rodada:</span> <strong class="prob-val">' + pa + '%</strong></li>' +
+        '</ul></div>';
+      var blocoAnalise = resumo
+        ? ('<div class="prob-sec-title">Comentário da análise</div>' +
+          '<div class="prob-analise-box">' + resumo + '</div>')
+        : '';
+      var blocoInd = buildRuaIndicadoresPanelHtml(j);
+      var newHtml =
+        blocoHero +
+        blocoAnalise +
+        blocoInd +
+        aviso;
+      out.innerHTML = newHtml;
+      lastRuaAiPanelHtml = newHtml;
+      if (getActiveDbTipo() === 'rua' && isBancoViewVisible()) renderSqlPane('rua');
+    } catch (e) {
+      if (lastRuaAiPanelHtml) {
+        out.innerHTML = lastRuaAiPanelHtml +
+          '<div class="prob-meta">Mantendo a última análise válida. Atualização temporariamente indisponível.</div>';
+      } else {
+        out.innerHTML = '<span style="color:var(--neg)">' + escapeHtml(String(e.message || e)) + '</span>';
+      }
+    } finally {
+      ruaProbabilidadeInflight = false;
+    }
+  }
+
+  async function loadRodoviaAiProbabilidade() {
+    var out = document.getElementById('db-rodovia-ai-out');
+    if (!out) return;
+    if (rodoviaProbabilidadeInflight) return;
+    rodoviaProbabilidadeInflight = true;
+    var curMid = getRodoviaMercadoEmCursoMarketId();
+    // Mantém o card estável; evita alternar para "Carregando..." a cada poll.
+    try {
+      var qs = new URLSearchParams({ limite_historico: '180' });
+      var localPreferido = rodoviaLocalFromSnapshotOpen() || selectedRodoviaLocal;
+      if (localPreferido) qs.set('rodovia', localPreferido);
+      var r = await fetchWithTimeout('/api/hub/rodovia/probabilidade-proximo?' + qs.toString(), 20000);
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(apiErrDetail(j));
+      ensureOpenRowFromProbabilidadeMaisAte('rodovia', j);
+      var mc = j.mercado_contexto && j.mercado_contexto.market_id;
+      if (mc != null) lastRodoviaProbLoadedMarketId = String(mc);
+      var pm = (j.probabilidade_mais_de != null) ? (Number(j.probabilidade_mais_de) * 100).toFixed(1) : '—';
+      var pa = (j.probabilidade_ate != null) ? (Number(j.probabilidade_ate) * 100).toFixed(1) : '—';
+      var px = j.proximo_mercado || {};
+      var md = px.mais_de != null ? px.mais_de : '?';
+      var at = px.ate != null ? px.ate : '?';
+      var resumo = j.resumo_pt ? escapeHtml(j.resumo_pt) : '';
+      var localRaw = String(j.rodovia_local || localPreferido || selectedRodoviaLocal || 'Rodovia').trim();
+      var localAtualRaw = String(rodoviaLocalFromSnapshotOpen() || localRaw || 'Rodovia').trim();
+      if (localRaw && !_isGenericRodoviaLabel(localRaw)) {
+        if (rodoviaLocaisTempoReal.map(function (x) { return String(x).toLowerCase(); }).indexOf(localRaw.toLowerCase()) < 0) {
+          rodoviaLocaisTempoReal.unshift(localRaw);
+          if (rodoviaLocaisTempoReal.length > 8) rodoviaLocaisTempoReal = rodoviaLocaisTempoReal.slice(0, 8);
+        }
+        if (!selectedRodoviaLocal || _isGenericRodoviaLabel(selectedRodoviaLocal)) {
+          selectedRodoviaLocal = localRaw;
+        }
+        buildRodoviaSubtabs();
+      }
+      var local = escapeHtml(localRaw || 'Rodovia');
+      var localAtual = escapeHtml(localAtualRaw || 'Rodovia');
+      var aviso = j.aviso ? '<div class="prob-meta">' + escapeHtml(j.aviso) + '</div>' : '';
+      var ent = j.entrada || {};
+      var entradaBox = '';
+      if (ent.rotulo && ent.percentual != null && ent.lado !== 'empate') {
+        entradaBox =
+          '<div class="prob-entrada">' +
+          '<div class="prob-entrada-kicker">Entrada</div>' +
+          '<div class="prob-entrada-body">«' + escapeHtml(String(ent.rotulo)) + '» — ' +
+          escapeHtml(String(ent.percentual)) + '%</div>' +
+          '</div>';
+      } else if (ent.lado === 'empate') {
+        entradaBox =
+          '<div class="prob-entrada">' +
+          '<div class="prob-entrada-kicker">Entrada</div>' +
+          '<div class="prob-entrada-body">Empate 50/50 entre pernas — sem entrada preferida.</div></div>';
+      }
+      out.innerHTML =
+        '<div class="prob-hero">' +
+        entradaBox +
+        '<div class="prob-hero-kicker">Rodovia atual: ' + localAtual + '</div>' +
+        '<p class="prob-hero-lead"><strong>' + local + '</strong> — estimativa com base no histórico local da rodovia (sem indicadores técnicos adicionais).</p>' +
+        '<ul class="prob-hero-list">' +
+        '<li><span class="prob-hero-pill">«Mais de ' + escapeHtml(String(md)) + '»</span> <span>ganhar nesta rodada:</span> <strong class="prob-val">' + pm + '%</strong></li>' +
+        '<li><span class="prob-hero-pill">«Até ' + escapeHtml(String(at)) + '»</span> <span>ganhar nesta rodada:</span> <strong class="prob-val">' + pa + '%</strong></li>' +
+        '</ul></div>' +
+        (resumo ? '<div class="prob-sec-title">Comentário da análise</div><div class="prob-analise-box">' + resumo + '</div>' : '') +
+        aviso;
+      lastRodoviaAiPanelHtml = out.innerHTML;
+      lastRodoviaAiLocalAtual = localAtualRaw;
+      if (getActiveDbTipo() === 'rodovia' && isBancoViewVisible()) renderSqlPane('rodovia');
+      rodoviaAiLastStableMsg = '';
+      rodoviaAiRetryBlockedUntil = 0;
+    } catch (e) {
+      var errMsg = String((e && e.message) || e || '');
+      var semOpenSel = /Mercado Rodovia OPEN não encontrado na Palpita para a rodovia selecionada/i.test(errMsg);
+      if (semOpenSel) {
+        // Evita ciclo "Carregando..." -> erro em polling curto.
+        rodoviaAiRetryBlockedUntil = Date.now() + 20000;
+        if (curMid != null) lastRodoviaProbLoadedMarketId = String(curMid);
+        if (lastRodoviaAiPanelHtml) {
+          out.innerHTML =
+            lastRodoviaAiPanelHtml +
+            '<div class="prob-meta">Sem OPEN para a rodovia selecionada agora. Mantendo a última análise válida' +
+            (lastRodoviaAiLocalAtual ? ' (' + escapeHtml(lastRodoviaAiLocalAtual) + ')' : '') +
+            '.</div>';
+          rodoviaAiLastStableMsg = out.innerHTML;
+        } else {
+          out.innerHTML = '<div class="prob-meta">Sem OPEN para a rodovia selecionada agora. Aguardando próxima rodada…</div>';
+          rodoviaAiLastStableMsg = out.innerHTML;
+        }
+        return;
+      }
+      if (lastRodoviaAiPanelHtml) {
+        out.innerHTML =
+          lastRodoviaAiPanelHtml +
+          '<div class="prob-meta">Mantendo a última análise válida da rodovia atual' +
+          (lastRodoviaAiLocalAtual ? ' (' + escapeHtml(lastRodoviaAiLocalAtual) + ')' : '') +
+          '. Atualização temporariamente indisponível.</div>';
+        rodoviaAiLastStableMsg = out.innerHTML;
+      } else {
+        out.innerHTML = '<span style="color:var(--neg)">' + escapeHtml(errMsg) + '</span>';
+        rodoviaAiLastStableMsg = out.innerHTML;
+      }
+    } finally {
+      rodoviaProbabilidadeInflight = false;
+    }
+  }
+
+  async function loadBitcoinAiProbabilidade() {
+    var out = document.getElementById('db-bitcoin-ai-out');
+    if (!out) return;
+    if (bitcoinProbabilidadeInflight) return;
+    bitcoinProbabilidadeInflight = true;
+    var curMid = getBitcoinMercadoEmCursoMarketId();
+    // Mantém o conteúdo renderizado até a próxima análise completa ficar pronta.
+    try {
+      var r = await fetchWithTimeout('/api/hub/bitcoin/probabilidade-proximo?limite_historico=120', 20000);
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(apiErrDetail(j));
+      ensureBitcoinOpenRowFromProbabilidade(j);
+      var mc = j.mercado_contexto && j.mercado_contexto.market_id;
+      if (mc != null) lastBitcoinProbLoadedMarketId = String(mc);
+      var psRaw = j.probabilidade_sobe != null ? j.probabilidade_sobe : j.probabilidade_mais_de;
+      var pdRaw = j.probabilidade_desce != null ? j.probabilidade_desce : j.probabilidade_ate;
+      var pm = (psRaw != null) ? (Number(psRaw) * 100).toFixed(1) : '—';
+      var pa = (pdRaw != null) ? (Number(pdRaw) * 100).toFixed(1) : '—';
+      var px = j.proximo_mercado || {};
+      var labS = px.sobe != null ? px.sobe : (px.mais_de != null ? px.mais_de : '?');
+      var labD = px.desce != null ? px.desce : (px.ate != null ? px.ate : '?');
+      var resumo = j.resumo_pt ? escapeHtml(j.resumo_pt) : '';
+      var slug = j.mercado_contexto && j.mercado_contexto.slug ? String(j.mercado_contexto.slug) : '';
+      var metaLinha = slug
+        ? '<div class="prob-meta">Mercado aberto · <code style="font-size:11px">' + escapeHtml(slug) + '</code></div>'
+        : '';
+      var ent = j.entrada || {};
+      var entradaBox = '';
+      if (ent.rotulo && ent.percentual != null && ent.lado !== 'empate') {
+        entradaBox =
+          '<div class="prob-entrada">' +
+          '<div class="prob-entrada-kicker">Entrada</div>' +
+          '<div class="prob-entrada-body">«' + escapeHtml(String(ent.rotulo)) + '» — ' +
+          escapeHtml(String(ent.percentual)) + '%</div>' +
+          '</div>';
+      } else if (ent.lado === 'empate') {
+        entradaBox =
+          '<div class="prob-entrada">' +
+          '<div class="prob-entrada-kicker">Entrada</div>' +
+          '<div class="prob-entrada-body">Empate 50/50 entre pernas — sem entrada preferida.</div></div>';
+      }
+      var nHist = j.n_linhas_historico != null ? String(j.n_linhas_historico) : '—';
+      var newHtml =
+        '<div class="prob-hero">' +
+        entradaBox +
+        '<div class="prob-hero-kicker">Bitcoin — probabilidade nesta rodada</div>' +
+        '<p class="prob-hero-lead">Estimativa com base no <strong>histórico gravado</strong> (SQLite), frequência ponderada e ajuste por erros recentes no hub. Linhas usadas: ' + escapeHtml(nHist) + '.</p>' +
+        '<ul class="prob-hero-list">' +
+        '<li><span class="prob-hero-pill">«' + escapeHtml(String(labS)) + '»</span> <span>ganhar nesta rodada:</span> <strong class="prob-val">' + pm + '%</strong></li>' +
+        '<li><span class="prob-hero-pill">«' + escapeHtml(String(labD)) + '»</span> <span>ganhar nesta rodada:</span> <strong class="prob-val">' + pa + '%</strong></li>' +
+        '</ul></div>' +
+        metaLinha +
+        (resumo ? '<div class="prob-sec-title">Resumo do estudo</div><div class="prob-analise-box">' + resumo + '</div>' : '');
+      out.innerHTML = newHtml;
+      lastBitcoinAiPanelHtml = newHtml;
+      if (getActiveDbTipo() === 'bitcoin' && isBancoViewVisible()) renderSqlPane('bitcoin');
+    } catch (e) {
+      if (lastBitcoinAiPanelHtml) {
+        out.innerHTML = lastBitcoinAiPanelHtml +
+          '<div class="prob-meta">Mantendo a última análise válida. Atualização temporariamente indisponível.</div>';
+      } else {
+        out.innerHTML = '<span style="color:var(--neg)">' + escapeHtml(String(e.message || e)) + '</span>';
+      }
+    } finally {
+      bitcoinProbabilidadeInflight = false;
+    }
+  }
+
+  async function verificarConsistenciaDados() {
+    var btn = document.getElementById('btn-verificar-consistencia');
+    var out = document.getElementById('consistencia-out');
+    var st = document.getElementById('consistencia-status');
+    if (btn) btn.disabled = true;
+    if (st) st.textContent = 'A analisar… (pode demorar até ~2 minutos)';
+    if (out) out.textContent = '';
+    try {
+      var ctrl = new AbortController();
+      var tid = setTimeout(function () {
+        try {
+          ctrl.abort();
+        } catch (e) {}
+      }, 130000);
+      var r = await fetch('/api/hub/configuracoes/verificar-consistencia', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+        signal: ctrl.signal,
+        cache: 'no-store'
+      });
+      clearTimeout(tid);
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(apiErrDetail(j) || ('HTTP ' + r.status));
+      if (out) out.textContent = j.analise_pt || '(sem texto)';
+      if (st) {
+        st.textContent = 'Fonte: ' + (j.fonte || '—') +
+          (j.limite_linhas_por_tipo != null ? ' · Amostra: ' + j.limite_linhas_por_tipo + ' linhas/tipo' : '');
+      }
+    } catch (e) {
+      var msg = e && e.name === 'AbortError' ? 'Pedido cancelado por tempo limite (~130 s).' : (e.message || String(e));
+      if (out) out.textContent = 'Erro: ' + msg;
+      if (st) st.textContent = '';
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function init() {
+    try {
+      var st = await fetchWithTimeout('/api/hub/status', 12000);
+      var sj = await st.json();
+      var elSt = document.getElementById('chroma-status');
+      if (elSt) {
+        elSt.innerHTML = sj.chroma_disponivel
+          ? '<span style="color:var(--ok)">● ChromaDB pronto</span> — ' + escapeHtml(sj.caminho || '')
+          : '<span style="color:#ff8a80">● Instale chromadb: <code>pip install chromadb</code></span>';
+      }
+    } catch (e) {}
+
+    setupHubMainTabs();
+    setupDbSubTabs();
+    setupDbFilters();
+    var btnResetAll = document.querySelectorAll('.btn-reset-db');
+    var btnCancelReset = document.getElementById('rua-reset-cancel');
+    var btnConfirmReset = document.getElementById('rua-reset-confirm');
+    if (btnResetAll && btnResetAll.length) {
+      btnResetAll.forEach(function (b) {
+        b.addEventListener('click', function () {
+          toggleRuaResetModal(true, String(b.getAttribute('data-reset-tipo') || 'rua'));
+        });
+      });
+    }
+    if (btnCancelReset) btnCancelReset.addEventListener('click', function () { toggleRuaResetModal(false); });
+    if (btnConfirmReset) btnConfirmReset.addEventListener('click', async function () {
+      toggleRuaResetModal(false);
+      await apagarTodosDadosTipo(resetTipoSelecionado);
+    });
+    applyHubMainFromPathname();
+    if (!isConfigViewVisible() && !isSimulacaoViewVisible()) {
+      await loadSnapshot();
+      refreshDbView();
+    }
+    renderHubHeaderStatsByActiveTipo();
+    var btnCons = document.getElementById('btn-verificar-consistencia');
+    if (btnCons) btnCons.addEventListener('click', verificarConsistenciaDados);
+    var btnSimLab = document.getElementById('btn-simulacao-lab');
+    if (btnSimLab) btnSimLab.addEventListener('click', runSimulacaoLab);
+    if (snapshotTimer) clearInterval(snapshotTimer);
+    snapshotTimer = setInterval(loadSnapshot, HUB_REFRESH_MS);
+
+    scheduleDbRefreshLoop();
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) return;
+      if (isConfigViewVisible()) {
+        scheduleDbRefreshLoop();
+        return;
+      }
+      if (isSimulacaoViewVisible()) {
+        scheduleDbRefreshLoop();
+        return;
+      }
+      loadSnapshot();
+      refreshDbView(true);
+      scheduleDbRefreshLoop();
+    });
+    window.addEventListener('online', function () {
+      if (isConfigViewVisible()) return;
+      if (isSimulacaoViewVisible()) return;
+      loadSnapshot();
+      refreshDbView(true);
+    });
+    window.addEventListener('focus', function () {
+      if (isConfigViewVisible()) return;
+      if (isSimulacaoViewVisible()) return;
+      loadSnapshot();
+      refreshDbView(true);
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

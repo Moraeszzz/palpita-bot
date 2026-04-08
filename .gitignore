@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# YOLO (analyzer.py) — pesos grandes; cfg/names podem versionar-se à parte
+yolov4-tiny.weights

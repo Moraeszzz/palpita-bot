@@ -1,0 +1,65 @@
+[
+  {
+    "timestamp": "2026-04-06T05:09:21.942940",
+    "threshold": 424,
+    "total": 0,
+    "winner": "ATE",
+    "market_id": 28048,
+    "duracao_seg": 280.0,
+    "contagem_fonte": "\u2014"
+  },
+  {
+    "timestamp": "2026-04-06T05:14:03.008210",
+    "threshold": 402,
+    "total": 0,
+    "winner": "ATE",
+    "market_id": 28051,
+    "duracao_seg": 280.0,
+    "contagem_fonte": "\u2014"
+  },
+  {
+    "timestamp": "2026-04-06T05:18:44.007019",
+    "threshold": 314,
+    "total": 0,
+    "winner": "ATE",
+    "market_id": 28054,
+    "duracao_seg": 280.0,
+    "contagem_fonte": "\u2014"
+  },
+  {
+    "timestamp": "2026-04-06T05:23:13.001193",
+    "threshold": 337,
+    "total": 0,
+    "winner": "ATE",
+    "market_id": 28057,
+    "duracao_seg": 280.0,
+    "contagem_fonte": "retangulos"
+  },
+  {
+    "timestamp": "2026-04-06T05:27:40.001087",
+    "threshold": 399,
+    "total": 297,
+    "winner": "ATE",
+    "market_id": 28060,
+    "duracao_seg": 280.0,
+    "contagem_fonte": "retangulos"
+  },
+  {
+    "timestamp": "2026-04-06T05:32:21.001197",
+    "threshold": 337,
+    "total": 57,
+    "winner": "ATE",
+    "market_id": 28064,
+    "duracao_seg": 280.0,
+    "contagem_fonte": "retangulos"
+  },
+  {
+    "timestamp": "2026-04-06T05:36:54.057232",
+    "threshold": 341,
+    "total": 12,
+    "winner": "ATE",
+    "market_id": 28067,
+    "duracao_seg": 280.0,
+    "contagem_fonte": "retangulos"
+  }
+]

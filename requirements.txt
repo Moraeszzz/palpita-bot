@@ -1,0 +1,34 @@
+# Bot Telegram ([job-queue] = jobs periódicos; v22+ compatível com Python 3.13)
+python-telegram-bot[job-queue]==22.7
+
+# HTTP / API client
+aiohttp==3.11.11
+
+# Banco de dados assíncrono
+aiosqlite==0.20.0
+
+# Criptografia (chaves API)
+cryptography==42.0.5
+
+# Análise de dados
+numpy==2.2.4
+pandas==2.2.3
+
+# Jobs periódicos
+APScheduler==3.10.4
+
+# Dashboard web
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+
+# Banco vetorial (hub — Rua / Bitcoin / Rodovia). Em Python 3.12+ no Windows,
+# prefira 1.x (wheels); 0.4.x pode exigir compilar chroma-hnswlib (Visual C++).
+chromadb>=1.5.0,<2
+
+# Utilitários
+python-dotenv==1.0.1
+beautifulsoup4==4.12.3
+pytz==2024.1
+
+# Opcional: analyzer.py (modo live — OpenCV + API Palpita na raiz do projeto)
+# pip install opencv-python requests
