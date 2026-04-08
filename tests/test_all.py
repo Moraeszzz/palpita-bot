@@ -1404,6 +1404,88 @@ class TestSimulator:
         assert run_ratio > 0.45, f"Poucos runs ({run_ratio:.2f}) — série parece puro ruído"
 
 
+class TestSimulationLabPontuacao:
+    def test_runbacktest_pt_zero_nao_vira_default(self):
+        """PT=0 e Dist=0 na grelha não podem ser lidos como 0.5 / 20 (bug do «or» em float)."""
+        from simulation_lab import runBacktest
+
+        rows = [
+            {
+                "payload_json": '{"probabilidade_mais_de": 0.55, "fatores_temporais": {"fluxo_relativo": 1}}',
+                "opcao_mais_de_id": 10,
+                "opcao_ate_id": 20,
+                "resultado_selection_id": 10,
+            }
+        ]
+        m = runBacktest(rows, "rua", {"fr": 0.5, "pt": 0.0, "dist": 0.0, "tempo": 100.0})
+        assert m["entradas"] == 1
+
+    def test_pontuacao_estrategia_lab_limites(self):
+        from simulation_lab import pontuacao_estrategia_lab, evaluatePerformance
+
+        a = pontuacao_estrategia_lab(70.0, 100, 5, 1)
+        assert 0.0 <= a["pontuacao"] <= 100.0
+        assert "pontuacao_fatores" in a
+        assert a["pontuacao_dica"]
+
+        b = pontuacao_estrategia_lab(0.0, 0, 0, 0)
+        assert b["pontuacao"] == 0.0
+        assert "Sem entradas" in (b["pontuacao_rotulo"] or "")
+
+        ev = evaluatePerformance({"fr": 1.0, "pt": 0.5, "dist": 20.0, "tempo": 50.0}, {"taxa_acerto_pct": 60.0, "entradas": 40, "consistencia": 3, "drawdown_erros": 2, "acertos": 24})
+        assert "pontuacao" in ev
+        assert ev["pontuacao"] >= 0
+
+
+class TestPredictionOptimizer:
+    def test_agregar_metricas_vazio(self):
+        from prediction_optimizer import agregar_metricas_por_mercado
+
+        r = agregar_metricas_por_mercado({"rua": [], "rodovia": [], "bitcoin": []})
+        assert r["rua"]["n"] == 0
+        assert r["rua"]["taxa_acerto"] == 0.0
+
+    @pytest.mark.asyncio
+    async def test_substituir_optimizer_dimensao_stats(self):
+        import aiosqlite
+
+        await database.substituir_optimizer_dimensao_stats(
+            [
+                {
+                    "mercado": "rua",
+                    "dimensao": "mercado_total",
+                    "dim_valor": "all",
+                    "acertos": 2,
+                    "erros": 1,
+                    "metadata_json": {"taxa": 2 / 3},
+                }
+            ]
+        )
+        async with aiosqlite.connect(database.DB_PATH) as conn:
+            cur = await conn.execute(
+                "SELECT acertos, erros FROM optimizer_dimensao_stats WHERE mercado='rua' AND dimensao='mercado_total'"
+            )
+            row = await cur.fetchone()
+        assert row is not None
+        assert row[0] == 2 and row[1] == 1
+
+    @pytest.mark.asyncio
+    async def test_executar_ciclo_sem_lab(self):
+        import prediction_optimizer as po
+
+        r = await po.executar_ciclo_otimizacao(
+            limite_por_tipo=30,
+            aplicar_hub_preferencia=False,
+            aplicar_pesos_hub=False,
+            persistir_dimensoes=False,
+            sincronizar_learning_opt=False,
+            rodar_backtest_lab=False,
+        )
+        assert r.get("ok") is True
+        assert "resumo_saida" in r
+        assert "rua" in r["resumo_saida"]
+
+
 if __name__ == "__main__":
     import subprocess
     subprocess.run([

@@ -246,6 +246,19 @@ textarea{min-height:120px;resize:vertical}
 .btn-consistencia:hover{filter:brightness(1.06)}
 .btn-consistencia:disabled{opacity:.55;cursor:not-allowed}
 .consistencia-out{white-space:pre-wrap;font-size:14px;line-height:1.58;color:var(--text);background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px 20px;margin-top:14px;min-height:72px}
+.sim-pontuacao-strip{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 18px}
+.sim-pontuacao-card{flex:1;min-width:148px;border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--surface)}
+.sim-pontuacao-card .tipo{font-size:10px;text-transform:uppercase;color:var(--muted);letter-spacing:.07em;font-weight:600}
+.sim-pontuacao-card .pts{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:700;color:var(--text);margin-top:6px}
+.sim-pontuacao-card .sub{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.4}
+.sim-pontuacao-badge{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:8px;font-family:'IBM Plex Mono',monospace;font-size:17px;font-weight:700;margin:4px 0 12px}
+.sim-pontuacao-badge.ok{background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);color:#86efac}
+.sim-pontuacao-badge.mid{background:rgba(234,179,8,.12);border:1px solid rgba(234,179,8,.35);color:#fde047}
+.sim-pontuacao-badge.low{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);color:#fca5a5}
+.sim-pontuacao-badge.none{background:var(--surface);border:1px solid var(--border);color:var(--muted);font-size:14px}
+.sim-pontuacao-dica{font-size:12px;color:#a5b4fc;line-height:1.45;margin:0 0 10px;padding:10px 12px;border-radius:8px;background:rgba(99,102,241,.08);border:1px solid rgba(99,102,241,.22)}
+.sim-pontuacao-fatores{font-size:11px;color:var(--muted);line-height:1.5;margin:0 0 8px;font-family:'IBM Plex Mono',monospace}
+.sim-pontuacao-legend{font-size:11px;color:var(--muted);line-height:1.45;margin-bottom:12px;padding:10px 12px;border-radius:8px;background:rgba(0,0,0,.2);border:1px dashed var(--border)}
 .consistencia-status{font-size:12px;color:var(--muted);margin-top:10px}
 </style>
 </head>
@@ -481,6 +494,25 @@ textarea{min-height:120px;resize:vertical}
         <span class="db-field-label">Máx. linhas no histórico resolvido</span>
         <input type="number" class="db-input" id="sim-limite-tipo" min="50" max="800" value="350" style="max-width:120px">
       </label>
+      <label class="db-field" style="flex:0 0 auto;min-width:180px">
+        <span class="db-field-label">Data inicial</span>
+        <input type="datetime-local" class="db-input" id="sim-data-inicio" style="max-width:220px">
+      </label>
+      <label class="db-field" style="flex:0 0 auto;min-width:180px">
+        <span class="db-field-label">Data final</span>
+        <input type="datetime-local" class="db-input" id="sim-data-fim" style="max-width:220px">
+      </label>
+      <label class="db-field" style="flex:0 0 auto;min-width:150px">
+        <span class="db-field-label">Modo de execução</span>
+        <label style="display:flex;gap:8px;align-items:center;color:var(--text);font-size:13px">
+          <input type="checkbox" id="sim-modo-rapido" checked>
+          Modo rápido
+        </label>
+      </label>
+      <label class="db-field" style="flex:0 0 auto;min-width:150px">
+        <span class="db-field-label">Mín. entradas no ranking</span>
+        <input type="number" class="db-input" id="sim-min-entradas" min="1" max="500" value="8" style="max-width:110px">
+      </label>
       <button type="button" class="btn-consistencia" id="btn-simulacao-lab">Executar laboratório</button>
     </div>
     <div id="sim-aprendizagem-status" class="consistencia-status" aria-live="polite"></div>
@@ -554,6 +586,8 @@ textarea{min-height:120px;resize:vertical}
   var rodoviaAiLastStableMsg = '';
   var selectedRodoviaLocal = '';
   var rodoviaLocaisTempoReal = [];
+  // Mercados ocultos manualmente na aba /dados (histórico/abas locais).
+  var HIDDEN_DB_MARKET_IDS = { 30488: true };
   var bitcoinProbabilidadeInflight = false;
   var lastBitcoinProbLoadedMarketId = null;
   var lastBitcoinAiPanelHtml = '';
@@ -582,6 +616,12 @@ textarea{min-height:120px;resize:vertical}
   function isBitcoinProbabilidadePaneActive() {
     var pb = document.getElementById('db-pane-bitcoin');
     return !!(pb && pb.classList.contains('active') && isBancoViewVisible());
+  }
+
+  function isHiddenDbMarketId(mid) {
+    var n = Number(mid);
+    if (!isFinite(n)) return false;
+    return !!HIDDEN_DB_MARKET_IDS[n];
   }
 
   function el(tag, cls, html) {
@@ -932,7 +972,6 @@ textarea{min-height:120px;resize:vertical}
       ruaChipAlways('PT', dStr, 'delta_pm_indicadores (ΔP Mais)') +
       '</div>' +
       (rp ? '<p class="prob-ind-sub" style="margin-top:8px">Proteção: ' + escapeHtml(String(rp)) + '</p>' : '') +
-      '<p class="prob-rua-kv-note" style="margin-top:8px">Atualize o hub após mudar RUA_INDICADORES_* / FR no .env.</p>' +
       '</div>' +
       '</div>'
     );
@@ -1322,7 +1361,9 @@ textarea{min-height:120px;resize:vertical}
   function buildRodoviaSubtabs() {
     var host = document.getElementById('rodovia-subtabs');
     if (!host) return;
-    var rows = (hubDbCache.sqlAll || []).filter(function (r) { return (r.tipo_evento || '') === 'rodovia'; });
+    var rows = (hubDbCache.sqlAll || []).filter(function (r) {
+      return (r.tipo_evento || '') === 'rodovia' && !isHiddenDbMarketId(r.market_id);
+    });
     var locais = [];
     var seen = {};
     rows.forEach(function (r) {
@@ -1600,13 +1641,16 @@ textarea{min-height:120px;resize:vertical}
     var inp = document.getElementById('db-filter-sql-' + tipo);
     var q = inp ? inp.value : '';
     if (!wrap) return;
-    var baseRows = sortRowsByRecency(hubDbCache.sqlAll.filter(function (r) { return (r.tipo_evento || '') === tipo; }));
+    var baseRows = sortRowsByRecency(hubDbCache.sqlAll.filter(function (r) {
+      return (r.tipo_evento || '') === tipo && !isHiddenDbMarketId(r.market_id);
+    }));
     if (tipo === 'rodovia' && selectedRodoviaLocal) {
       baseRows = baseRows.filter(function (r) {
         return rodoviaLocalFromRow(r).toLowerCase() === selectedRodoviaLocal.toLowerCase();
       });
     }
     var syn = syntheticOpenRowIfNeeded(tipo);
+    if (syn && isHiddenDbMarketId(syn.market_id)) syn = null;
     var allForTipo = syn ? [syn].concat(baseRows) : baseRows;
     var filtered = filterSqlRows(allForTipo, q);
     if (badge) {
@@ -1881,181 +1925,140 @@ textarea{min-height:120px;resize:vertical}
     }, ms);
   }
 
+  function simClassePontuacao(p) {
+    var n = Number(p);
+    if (isNaN(n)) return 'sim-pontuacao-badge none';
+    if (n >= 76) return 'sim-pontuacao-badge ok';
+    if (n >= 58) return 'sim-pontuacao-badge mid';
+    return 'sim-pontuacao-badge low';
+  }
+
+  function simFmtPontuacaoFatores(f) {
+    if (!f || typeof f !== 'object') return '';
+    return (
+      'Taxa ' + String(f.taxa_bruta_pct != null ? f.taxa_bruta_pct : '—') + '% · ' +
+      'vol +' + String(f.bonus_volume_pts != null ? f.bonus_volume_pts : '—') + ' · ' +
+      'cons +' + String(f.bonus_consistencia_pts != null ? f.bonus_consistencia_pts : '—') + ' · ' +
+      'erros −' + String(f.penalidade_sequencia_erros_pts != null ? f.penalidade_sequencia_erros_pts : '—')
+    );
+  }
+
   function renderSimulacaoLab(j) {
     var out = document.getElementById('sim-aprendizagem-out');
     if (!out) return;
-    var bl = j.baseline || {};
-    var tiposLab = j.mercado_selecionado ? [j.mercado_selecionado] : ['rua', 'rodovia', 'bitcoin'];
-    var html = '<p style="color:#86efac;margin-bottom:12px">' + escapeHtml(j.aviso || '') + '</p>';
-    var am = j.amostras || {};
-    var amostrasTxt = tiposLab.map(function (t) {
-      var n = am[t];
-      return (t.charAt(0).toUpperCase() + t.slice(1)) + ': ' + (n != null ? n : '—');
-    }).join(' · ');
-    html += '<p style="font-size:12px;color:var(--muted);margin-bottom:12px">Dados analisados — ' + escapeHtml(amostrasTxt) + '</p>';
-    if (j.parametros_configuraveis && j.parametros_configuraveis.nota) {
-      html += '<details style="margin-bottom:12px;font-size:12px;color:var(--muted)"><summary>Parâmetros permitidos</summary>' +
-        '<p style="margin:8px 0;line-height:1.5">' + escapeHtml(j.parametros_configuraveis.nota) + '</p>' +
-        '<ul style="margin:0 0 0 18px;line-height:1.45">';
-      ['rua', 'bitcoin', 'rodovia'].forEach(function (tipo) {
-        var sec = j.parametros_configuraveis[tipo];
-        if (!sec || !sec.chaves) return;
-        html += '<li><strong>' + escapeHtml(tipo) + '</strong>: ' + escapeHtml(sec.chaves.join(', ')) + '</li>';
-      });
-      html += '</ul></details>';
+    var html = '';
+    var opt = j.otimizacao || {};
+    if (!j.otimizacao) {
+      out.innerHTML =
+        '<div style="border:1px solid #7f1d1d;background:rgba(127,29,29,.15);padding:12px;border-radius:8px;color:#fecaca">' +
+        '<strong>Backend desatualizado nesta execução.</strong><br>' +
+        'O endpoint respondeu sem o bloco <code>otimizacao</code>. Reinicie o <code>run_bot.py</code> e recarregue com Ctrl+F5.' +
+        '</div>';
+      return;
     }
-    html += '<h3 style="font-size:14px;margin:12px 0 8px;color:#94a3b8">Taxa atual (base)</h3>';
-    html += '<ul style="margin:0 0 14px 18px;font-size:13px;line-height:1.5">';
-    tiposLab.forEach(function (t) {
-      var b = bl[t] || {};
-      html += '<li><strong>' + t + '</strong>: ' + (b.taxa_pct != null ? b.taxa_pct : '—') + '% · n=' +
-        (b.decisoes != null ? b.decisoes : '—') + '</li>';
+    var porTipo = opt.por_tipo || {};
+    var tipos = j.mercado_selecionado ? [j.mercado_selecionado] : ['rua', 'rodovia', 'bitcoin'];
+    html += '<p style="color:#86efac;margin-bottom:10px">' + escapeHtml(j.aviso || 'Execução concluída.') + '</p>';
+    html += '<p style="font-size:12px;color:var(--muted);margin-bottom:12px">Combinações testadas: ' +
+      escapeHtml(String(opt.combinacoes_totais != null ? opt.combinacoes_totais : '—')) +
+      (opt.cache_hit ? ' · cache' : '') +
+      (opt.filtros && opt.filtros.min_entradas ? (' · mín. entradas: ' + escapeHtml(String(opt.filtros.min_entradas))) : '') +
+      '</p>';
+    html += '<div class="sim-pontuacao-legend"><strong>Pontuação (0–100)</strong> — resume taxa de acerto, quantidade de entradas na simulação, consistência (streak de acertos) e penaliza sequências longas de erros. ' +
+      'Valores altos indicam configuração mais equilibrada para copiar para testes; leia a <em>dica</em> abaixo de cada mercado para saber o que ajustar primeiro.</div>';
+
+    html += '<div class="sim-pontuacao-strip">';
+    tipos.forEach(function (tipo) {
+      var sec0 = porTipo[tipo];
+      var b0 = sec0 && sec0.melhor_configuracao ? sec0.melhor_configuracao : {};
+      var p0 = b0.pontuacao;
+      var r0 = b0.pontuacao_rotulo || (b0.entradas ? '—' : 'Sem entradas');
+      html += '<div class="sim-pontuacao-card"><div class="tipo">' + escapeHtml(tipo) + '</div>';
+      if (p0 != null && p0 !== '' && !isNaN(Number(p0))) {
+        html += '<div class="pts">' + escapeHtml(String(p0)) + '<span style="opacity:.65;font-size:14px">/100</span></div>';
+      } else {
+        html += '<div class="pts" style="font-size:15px">—</div>';
+      }
+      html += '<div class="sub">' + escapeHtml(r0) + '</div></div>';
     });
-    html += '</ul>';
-    if (j.melhores_por_tipo) {
-      html += '<h3 style="font-size:14px;margin:12px 0 8px;color:#94a3b8">Melhor resultado por mercado</h3><ul style="margin:0 0 14px 18px;font-size:13px">';
-      tiposLab.forEach(function (t) {
-        var m = j.melhores_por_tipo[t];
-        if (m && m.rotulo) {
-          html += '<li style="margin-bottom:8px">' + escapeHtml(m.rotulo) + ' → ' + m.taxa_pct + '%';
-          if (m.delta_vs_baseline_pp != null) html += ' (Δ ' + (m.delta_vs_baseline_pp >= 0 ? '+' : '') + m.delta_vs_baseline_pp + ' pp)';
-          html += '</li>';
-        } else {
-          html += '<li><strong>' + t + '</strong>: —</li>';
+    html += '</div>';
+
+    tipos.forEach(function (tipo) {
+      var sec = porTipo[tipo];
+      if (!sec) return;
+      var best = sec.melhor_configuracao || {};
+      html += '<div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin:0 0 12px;background:var(--surface)">';
+      html += '<h3 style="font-size:15px;margin:0 0 8px;text-transform:capitalize">' + escapeHtml(tipo) + ' — Melhor configuração</h3>';
+      var nLin = sec.linhas_historico_resolvidas;
+      var maxE = sec.max_entradas_qualquer_combo;
+      if (nLin != null || maxE != null) {
+        html += '<p style="font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.45">' +
+          'Dados do SQLite: <strong style="color:var(--text)">' + escapeHtml(String(nLin != null ? nLin : '—')) +
+          '</strong> linha(s) com análise resolvida + resultado Palpita. ' +
+          'Máximo de entradas simuladas (alguma combinação): <strong style="color:var(--text)">' +
+          escapeHtml(String(maxE != null ? maxE : '—')) + '</strong>.</p>';
+      }
+      if (!best || !best.entradas) {
+        html += '<p style="font-size:13px;color:var(--muted)">Sem entradas suficientes para classificar combinações.</p>' +
+          '<p style="font-size:12px;color:var(--muted)">Tente ampliar a janela de datas ou desmarcar o modo rápido para testar mais cenários.</p></div>';
+        return;
+      }
+      var pVal = best.pontuacao;
+      var pRot = best.pontuacao_rotulo || '';
+      html += '<div class="' + simClassePontuacao(pVal) + '">' +
+        escapeHtml(String(pVal != null ? pVal : '—')) + '/100' +
+        (pRot ? ' <span style="font-size:12px;font-weight:600;opacity:.9">· ' + escapeHtml(pRot) + '</span>' : '') +
+        '</div>';
+      if (best.pontuacao_dica) {
+        html += '<p class="sim-pontuacao-dica"><strong>O que mexer:</strong> ' + escapeHtml(String(best.pontuacao_dica)) + '</p>';
+      }
+      if (best.pontuacao_fatores) {
+        html += '<p class="sim-pontuacao-fatores">' + escapeHtml(simFmtPontuacaoFatores(best.pontuacao_fatores)) + '</p>';
+      }
+      html += '<ul style="margin:0 0 8px 18px;line-height:1.5;font-size:13px">';
+      html += '<li>FR: <strong>' + escapeHtml(String(best.fr)) + '</strong></li>';
+      html += '<li>PT: <strong>' + escapeHtml(String(best.pt)) + '</strong></li>';
+      html += '<li>Distância: <strong>' + escapeHtml(String(best.dist)) + '</strong></li>';
+      html += '<li>Tempo: <strong>últimos ' + escapeHtml(String(best.tempo)) + '%</strong></li>';
+      html += '<li>Taxa de acerto: <strong>' + escapeHtml(String(best.taxa_acerto_pct)) + '%</strong> · Base: <strong>' +
+        escapeHtml(String(best.entradas)) + '</strong></li>';
+      html += '</ul>';
+
+      if (sec.insights && sec.insights.length) {
+        html += '<h4 style="font-size:13px;margin:8px 0 6px;color:#94a3b8">Insights automáticos</h4><ul style="margin:0 0 8px 18px;font-size:13px;line-height:1.45">';
+        sec.insights.forEach(function (s) { html += '<li>' + escapeHtml(s) + '</li>'; });
+        html += '</ul>';
+      }
+      if (sec.alertas && sec.alertas.length) {
+        html += '<h4 style="font-size:13px;margin:8px 0 6px;color:#fda4af">Alertas</h4><ul style="margin:0 0 8px 18px;font-size:13px;line-height:1.45;color:#fca5a5">';
+        sec.alertas.forEach(function (s) { html += '<li>' + escapeHtml(s) + '</li>'; });
+        html += '</ul>';
+      }
+
+      html += '<h4 style="font-size:13px;margin:8px 0 6px;color:#94a3b8">Ranking (top 10)</h4>';
+      html += '<div style="overflow:auto;border:1px solid var(--border);border-radius:8px">';
+      html += '<table class="tbl-res" style="width:100%;min-width:820px;font-size:12px"><thead><tr>' +
+        '<th>#</th><th>Pontuação</th><th>FR</th><th>PT</th><th>Dist</th><th>Tempo</th><th>Taxa %</th><th>Entradas</th><th>Consist.</th><th>Drawdown erros</th></tr></thead><tbody>';
+      (sec.ranking_top10 || []).forEach(function (r, ix) {
+        var rp = r.pontuacao;
+        var rtip = r.pontuacao_rotulo ? String(r.pontuacao_rotulo) : '';
+        var pcell = (rp != null && rp !== '' && !isNaN(Number(rp))) ? (String(rp) + '/100') : '—';
+        if (rtip) {
+          pcell += '<div class="cell-muted" style="margin-top:2px;font-size:10px">' + escapeHtml(rtip) + '</div>';
         }
+        html += '<tr><td class="cell-num">' + (ix + 1) + '</td><td class="cell-stack">' + pcell + '</td><td>' + r.fr + '</td><td>' + r.pt + '</td><td>' + r.dist + '</td><td>' +
+          r.tempo + '%</td><td>' + r.taxa_acerto_pct + '</td><td>' + r.entradas + '</td><td>' + r.consistencia + '</td><td>' +
+          r.drawdown_erros + '</td></tr>';
       });
-      html += '</ul>';
-    }
-    if (Array.isArray(j.sugestoes_parametros) && j.sugestoes_parametros.length) {
-      html += '<h3 style="font-size:14px;margin:12px 0 8px;color:#94a3b8">Sugestão prática</h3>';
-      html += '<ul style="margin:0 0 14px 18px;font-size:13px;line-height:1.5">';
-      j.sugestoes_parametros.forEach(function (s) {
-        var alt = s.alteracoes || {};
-        var keys = Object.keys(alt);
-        var trocas = keys.map(function (k) {
-          var it = alt[k] || {};
-          return k + ': ' + (it.atual || '—') + ' → ' + (it.sugerido || '—');
-        }).join(' | ');
-        html += '<li><strong>' + escapeHtml(String(s.tipo || '').toUpperCase()) + '</strong>: ' +
-          escapeHtml(trocas) + ' · taxa ' + escapeHtml(String(s.taxa_baseline_pct)) + '% → ' +
-          escapeHtml(String(s.taxa_sugerida_pct)) + '% (Δ +' + escapeHtml(String(s.delta_pp)) + ' pp, n=' +
-          escapeHtml(String(s.decisoes)) + ')</li>';
-      });
-      html += '</ul>';
-    } else {
-      html += '<p style="font-size:12px;color:var(--muted);margin:0 0 12px">Nesta execução, nenhuma combinação foi melhor que a configuração atual.</p>';
-    }
-    if (j.grade_faixas && j.grade_faixas.descricao) {
-      html += '<p style="font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.5">' + escapeHtml(j.grade_faixas.descricao) + '</p>';
-    }
-    if (j.insights_correlacao && j.insights_correlacao.length) {
-      html += '<h3 style="font-size:14px;margin:14px 0 8px;color:#94a3b8">Observações por contexto</h3><ul style="margin:0 0 14px 18px;font-size:13px;line-height:1.45">';
-      j.insights_correlacao.forEach(function (s) {
-        html += '<li style="margin-bottom:6px">' + escapeHtml(s) + '</li>';
-      });
-      html += '</ul>';
-    }
-    function fmtMelhorLab(m, tipo) {
-      if (!m) return '—';
-      if (tipo === 'rodovia') {
-        return 'peso ' + m.peso_regime + ' · min_reg ' + m.min_reg + ' · inv ' + (m.invert ? 'sim' : 'não') +
-          ' → ' + m.taxa_pct + '% (n=' + (m.decisoes != null ? m.decisoes : '—') + ')' +
-          (m.delta_vs_baseline_pp != null ? ' · Δ ' + (m.delta_vs_baseline_pp >= 0 ? '+' : '') + m.delta_vs_baseline_pp + ' pp' : '');
-      }
-      return 'margem ' + m.margin + ' · inv ' + (m.invert ? 'sim' : 'não') +
-        ' → ' + m.taxa_pct + '% (n=' + (m.decisoes != null ? m.decisoes : '—') + ')' +
-        (m.delta_vs_baseline_pp != null ? ' · Δ ' + (m.delta_vs_baseline_pp >= 0 ? '+' : '') + m.delta_vs_baseline_pp + ' pp' : '');
-    }
-    function fmtRangesLab(r, tipo) {
-      if (!r || typeof r !== 'object') return '—';
-      var parts = [];
-      if (r.margin && r.margin.min != null && r.margin.max != null) {
-        parts.push('margem [' + r.margin.min + ' … ' + r.margin.max + ']');
-      }
-      if (r.peso_regime && r.peso_regime.min != null && r.peso_regime.max != null) {
-        parts.push('peso [' + r.peso_regime.min + ' … ' + r.peso_regime.max + ']');
-      }
-      if (r.min_reg && r.min_reg.min != null && r.min_reg.max != null) {
-        parts.push('min_reg [' + r.min_reg.min + ' … ' + r.min_reg.max + ']');
-      }
-      if (r.invert && r.invert.maioria != null) {
-        parts.push('inversão maioritária: ' + (r.invert.maioria === null ? 'empate' : (r.invert.maioria ? 'sim' : 'não')));
-      }
-      return parts.length ? parts.join(' · ') : '—';
-    }
-    if (j.faixas_por_tipo) {
-      html += '<h3 style="font-size:14px;margin:14px 0 8px;color:#94a3b8">Resultado por faixa</h3>';
-      var ordFaixas = j.mercado_selecionado ? [j.mercado_selecionado] : ['rua', 'bitcoin', 'rodovia'];
-      ordFaixas.forEach(function (tipo) {
-        var rows = j.faixas_por_tipo[tipo];
-        if (!rows || !rows.length) return;
-        html += '<h4 style="font-size:13px;margin:12px 0 6px;color:#a8b3c4;text-transform:capitalize">' + escapeHtml(tipo) + '</h4>';
-        html += '<div style="overflow:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:10px">';
-        html += '<table class="tbl-res" style="width:100%;min-width:640px;font-size:12px"><thead><tr>' +
-          '<th>Contexto</th><th>Amostras</th><th>Taxa base %</th><th>Melhor teste</th><th>Faixa recomendada</th></tr></thead><tbody>';
-        rows.forEach(function (row) {
-          html += '<tr><td class="cell-strong" style="max-width:220px">' + escapeHtml(row.rotulo_contexto || row.faixa_id || '') + '</td>' +
-            '<td>' + (row.n_linhas_faixa != null ? row.n_linhas_faixa : '—') + '</td>' +
-            '<td>' + (row.baseline_historico_pct != null ? row.baseline_historico_pct : '—') + '</td>' +
-            '<td style="max-width:280px;white-space:normal">' + escapeHtml(fmtMelhorLab(row.melhor, tipo)) + '</td>' +
-            '<td style="max-width:260px;white-space:normal">' + escapeHtml(fmtRangesLab(row.ranges_acertivos, tipo)) + '</td></tr>';
-        });
-        html += '</tbody></table></div>';
-      });
-    }
-    if (j.varredura_indicadores && typeof j.varredura_indicadores === 'object') {
-      html += '<h3 style="font-size:14px;margin:14px 0 8px;color:#94a3b8">Varredura indicador a indicador</h3>';
-      html += '<p style="font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.5">' +
-        'Um parâmetro de cada vez; Δ refere-se ao baseline da própria secção (modelo local Rua ou ENV atual Rodovia/Bitcoin).</p>';
-      html += '<div style="overflow:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:12px">';
-      html += '<table class="tbl-res" style="width:100%;min-width:760px;font-size:12px"><thead><tr>' +
-        '<th>Mercado</th><th>Indicador</th><th>Melhor valor</th><th>Taxa %</th><th>Δ baseline sec.</th><th>Pior Δ</th><th>Mudanças</th><th>Candidatos</th></tr></thead><tbody>';
-      ['rua', 'rodovia', 'bitcoin'].forEach(function (tk) {
-        var sec = j.varredura_indicadores[tk];
-        if (!sec || !sec.por_indicador || !sec.por_indicador.length) return;
-        sec.por_indicador.forEach(function (pi) {
-          var m = pi.melhor || {};
-          var tx = (m.taxa_pct != null) ? m.taxa_pct : '—';
-          var dm = (pi.delta_melhor_pp != null) ? pi.delta_melhor_pp : m.delta_vs_baseline_local_pp;
-          var dlt = (dm != null && dm !== '')
-            ? ((Number(dm) >= 0 ? '+' : '') + dm)
-            : '—';
-          var p = pi.pior || {};
-          var dp = (pi.delta_pior_pp != null) ? pi.delta_pior_pp : p.delta_vs_baseline_local_pp;
-          var dltPior = (dp != null && dp !== '')
-            ? ((Number(dp) >= 0 ? '+' : '') + dp)
-            : '—';
-          var mudRaw = (pi.mudancas_no_melhor != null) ? pi.mudancas_no_melhor : m.mudancas_vs_baseline;
-          var mud = (mudRaw != null && mudRaw !== '') ? mudRaw : '—';
-          var rs = pi.resumo_execucao || {};
-          var nc = (pi.n_candidatos != null) ? pi.n_candidatos : ((rs.n_candidatos != null) ? rs.n_candidatos : '—');
-          html += '<tr><td style="text-transform:capitalize">' + escapeHtml(tk) + '</td><td class="cell-strong">' +
-            escapeHtml(pi.chave || '') + '</td><td>' + escapeHtml(String(m.valor != null ? m.valor : '—')) +
-            '</td><td>' + escapeHtml(String(tx)) + '</td><td>' + escapeHtml(String(dlt)) +
-            '</td><td>' + escapeHtml(String(dltPior)) + '</td><td>' + escapeHtml(String(mud)) +
-            '</td><td>' + escapeHtml(String(nc)) + '</td></tr>';
-        });
-      });
-      html += '</tbody></table></div>';
-    }
-    html += '<h3 style="font-size:14px;margin:12px 0 8px;color:#94a3b8">Todos os testes</h3>';
-    html += '<div style="overflow:auto;border:1px solid var(--border);border-radius:8px;max-height:min(50vh,420px)">';
-    html += '<table class="tbl-res" style="width:100%;min-width:520px"><thead><tr><th>Mercado</th><th>Teste</th><th>Taxa %</th><th>Amostras</th><th>Dif. pp</th></tr></thead><tbody>';
-    (j.trials || []).forEach(function (tr) {
-      html += '<tr><td>' + escapeHtml(tr.alvo) + '</td><td class="cell-strong" style="max-width:280px">' +
-        escapeHtml(tr.rotulo) + '</td><td>' + tr.taxa_pct + '</td><td>' + tr.decisoes + '</td><td>' +
-        (tr.delta_vs_baseline_pp != null ? (tr.delta_vs_baseline_pp >= 0 ? '+' : '') + tr.delta_vs_baseline_pp : '—') +
-        '</td></tr>';
+      html += '</tbody></table></div></div>';
     });
-    html += '</tbody></table></div>';
+
     if (j.relatorio_ia) {
-      html += '<h3 style="font-size:14px;margin:18px 0 8px;color:#94a3b8">Relatório IA' +
-        (j.relatorio_fonte ? ' <span style="color:#64748b">(' + escapeHtml(j.relatorio_fonte) + ')</span>' : '') +
-        '</h3>';
-      html += '<pre style="white-space:pre-wrap;font-size:13px;line-height:1.55;color:var(--text);background:var(--surface);padding:14px;border-radius:8px;border:1px solid var(--border)">' +
-        escapeHtml(j.relatorio_ia) + '</pre>';
+      html += '<details style="margin-top:10px"><summary style="cursor:pointer">Relatório IA detalhado</summary>' +
+        '<pre style="white-space:pre-wrap;font-size:12px;line-height:1.5;color:var(--text);background:var(--surface);padding:12px;border-radius:8px;border:1px solid var(--border);margin-top:8px">' +
+        escapeHtml(j.relatorio_ia) + '</pre></details>';
     }
-    out.innerHTML = html;
+    out.innerHTML = html || '<span style="color:var(--muted)">Sem dados para exibir.</span>';
   }
 
   function runSimulacaoLab() {
@@ -2067,12 +2070,25 @@ textarea{min-height:120px;resize:vertical}
     if (limEl) limEl.value = String(lim);
     var mercEl = document.getElementById('sim-mercado-lab');
     var merc = mercEl ? String(mercEl.value || '').trim() : '';
+    var iniEl = document.getElementById('sim-data-inicio');
+    var fimEl = document.getElementById('sim-data-fim');
+    var rapidoEl = document.getElementById('sim-modo-rapido');
+    var minEntEl = document.getElementById('sim-min-entradas');
+    var dtIni = iniEl ? String(iniEl.value || '').trim() : '';
+    var dtFim = fimEl ? String(fimEl.value || '').trim() : '';
+    var modoRapido = !!(rapidoEl && rapidoEl.checked);
+    var minEntradas = minEntEl ? Math.max(1, Math.min(500, parseInt(minEntEl.value, 10) || 8)) : 8;
+    if (minEntEl) minEntEl.value = String(minEntradas);
     if (st) st.textContent = 'Executando laboratório offline…';
     if (out) out.innerHTML = '<span style="color:var(--muted)">Processando…</span>';
     if (btn) btn.disabled = true;
     var runId = String(Date.now()) + '_' + Math.random().toString(36).slice(2, 8);
     var url = '/api/simulacao/lab/executar?limite_por_tipo=' + encodeURIComponent(lim);
     if (merc) url += '&mercado=' + encodeURIComponent(merc);
+    if (dtIni) url += '&start_date=' + encodeURIComponent(dtIni);
+    if (dtFim) url += '&end_date=' + encodeURIComponent(dtFim);
+    if (modoRapido) url += '&modo_rapido=1';
+    url += '&min_entradas=' + encodeURIComponent(minEntradas);
     url += '&run_id=' + encodeURIComponent(runId);
     fetch(url, { method: 'POST', credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) {

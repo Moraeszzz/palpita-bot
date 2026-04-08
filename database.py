@@ -8,11 +8,27 @@ import json
 import logging
 import os
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Optional, Any
 
 logger = logging.getLogger(__name__)
 
-DB_PATH = "data/previsao_bot.db"
+_REPO_ROOT = Path(__file__).resolve().parent
+
+
+def _resolve_db_path() -> str:
+    """
+    Caminho absoluto para o SQLite do projeto (independe do diretório de trabalho ao iniciar o dashboard).
+    Override: PREVISAO_BOT_DB ou SQLITE_DB_PATH (absoluto ou relativo à raiz do repositório).
+    """
+    env = (os.environ.get("PREVISAO_BOT_DB") or os.environ.get("SQLITE_DB_PATH") or "").strip()
+    if env:
+        p = Path(env)
+        return str(p if p.is_absolute() else (_REPO_ROOT / p))
+    return str(_REPO_ROOT / "data" / "previsao_bot.db")
+
+
+DB_PATH = _resolve_db_path()
 
 # Usuário sintético para AUTO-TRADE do dashboard (ordens reais gravadas no mesmo SQLite)
 DASHBOARD_AUTOTRADE_TELEGRAM_ID = -987654321
@@ -161,6 +177,7 @@ async def init_db() -> None:
         await _migrate_hub_chat_memoria_anexos(db)
         await _migrate_hub_timezone_aprendizado(db)
         await _migrate_hub_ia_dataset(db)
+        await _migrate_optimizer_dimensao_stats(db)
 
         await db.commit()
         logger.info("Banco de dados inicializado com sucesso.")
@@ -416,6 +433,31 @@ async def _migrate_learning_grupo_stats(db: aiosqlite.Connection) -> None:
             atualizado_em   TEXT DEFAULT (datetime('now'))
         )
     """)
+
+
+async def _migrate_optimizer_dimensao_stats(db: aiosqlite.Connection) -> None:
+    """Agregados do otimizador (mercado × dimensão × valor) — complementa *_analise_previsao."""
+    cur = await db.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='optimizer_dimensao_stats'"
+    )
+    if await cur.fetchone():
+        return
+    await db.execute("""
+        CREATE TABLE optimizer_dimensao_stats (
+            mercado         TEXT NOT NULL,
+            dimensao        TEXT NOT NULL,
+            dim_valor       TEXT NOT NULL,
+            acertos         INTEGER NOT NULL DEFAULT 0,
+            erros           INTEGER NOT NULL DEFAULT 0,
+            taxa_acerto     REAL,
+            metadata_json   TEXT DEFAULT '{}',
+            atualizado_em   TEXT DEFAULT (datetime('now')),
+            PRIMARY KEY (mercado, dimensao, dim_valor)
+        )
+    """)
+    await db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_ods_mercado ON optimizer_dimensao_stats(mercado)"
+    )
 
 
 async def _migrate_operacoes_learning_grupo_key(db: aiosqlite.Connection) -> None:
@@ -3120,6 +3162,99 @@ async def ajustar_peso(estrategia: str, ganhou: bool) -> None:
                 atualizado_em = datetime('now')
             WHERE estrategia = ?
         """, (delta, 1 if ganhou else 0, 0 if ganhou else 1, estrategia))
+        await db.commit()
+
+
+async def substituir_optimizer_dimensao_stats(
+    linhas: list[dict[str, Any]],
+) -> None:
+    """
+    Persiste agregados do otimizador (apaga e reinsere o lote atual).
+    `linhas`: mercado, dimensao, dim_valor, acertos, erros, metadata_json opcional.
+    """
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM optimizer_dimensao_stats")
+        for row in linhas:
+            mercado = str(row.get("mercado") or "").strip()
+            dim = str(row.get("dimensao") or "").strip()
+            dval = str(row.get("dim_valor") or "").strip()
+            if not mercado or not dim:
+                continue
+            ac = int(row.get("acertos") or 0)
+            er = int(row.get("erros") or 0)
+            n = ac + er
+            taxa = (ac / n) if n > 0 else None
+            meta = row.get("metadata_json")
+            if isinstance(meta, dict):
+                meta_txt = json.dumps(meta, ensure_ascii=False)
+            else:
+                meta_txt = str(meta or "{}")
+            await db.execute(
+                """
+                INSERT INTO optimizer_dimensao_stats (
+                    mercado, dimensao, dim_valor, acertos, erros, taxa_acerto, metadata_json, atualizado_em
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+                """,
+                (mercado, dim, dval, ac, er, taxa, meta_txt),
+            )
+        await db.commit()
+
+
+async def substituir_learning_grupo_opt_analise(
+    mappings: dict[str, tuple[int, int]],
+) -> None:
+    """
+    Substitui apenas chaves `opt_analise|...` em learning_grupo_stats (histórico de análises do hub).
+    Não altera chaves usadas por operações reais.
+    """
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "DELETE FROM learning_grupo_stats WHERE grupo_key LIKE 'opt_analise|%'"
+        )
+        for gk, (acertos, erros) in mappings.items():
+            if not gk or not str(gk).startswith("opt_analise|"):
+                continue
+            ac = max(0, int(acertos))
+            er = max(0, int(erros))
+            fator = _fator_from_counts(ac, er)
+            await db.execute(
+                """
+                INSERT INTO learning_grupo_stats (grupo_key, acertos, erros, fator, atualizado_em)
+                VALUES (?, ?, ?, ?, datetime('now'))
+                """,
+                (gk, ac, er, fator),
+            )
+        await db.commit()
+
+
+async def upsert_pesos_hub_por_chaves(
+    pesos_por_estrategia: dict[str, tuple[float, int, int]],
+    *,
+    peso_min: float = 0.12,
+    peso_max: float = 2.6,
+) -> None:
+    """
+    Cria/atualiza linhas em pesos_estrategias para chaves `hub:{tipo}:...` derivadas do desempenho.
+    tupla: (peso, acertos, erros) para auditoria nas colunas acertos/erros.
+    """
+    async with aiosqlite.connect(DB_PATH) as db:
+        for nome, (peso, ac, er) in pesos_por_estrategia.items():
+            nome = str(nome or "").strip()
+            if not nome.startswith("hub:"):
+                continue
+            p = max(peso_min, min(peso_max, float(peso)))
+            await db.execute(
+                """
+                INSERT INTO pesos_estrategias (estrategia, peso, acertos, erros, atualizado_em)
+                VALUES (?, ?, ?, ?, datetime('now'))
+                ON CONFLICT(estrategia) DO UPDATE SET
+                    peso = excluded.peso,
+                    acertos = excluded.acertos,
+                    erros = excluded.erros,
+                    atualizado_em = datetime('now')
+                """,
+                (nome, p, int(ac), int(er)),
+            )
         await db.commit()
 
 

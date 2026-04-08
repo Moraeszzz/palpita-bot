@@ -186,6 +186,10 @@ _FAIXAS_PM: tuple[tuple[str, str, float, float], ...] = (
 )
 
 _PP_TOL = 2.0  # pontos percentuais: «ranges acertivos» inclui combos a até 2 pp do melhor
+_OPT_CACHE_TTL_SEC = 300.0
+_OPT_CACHE: dict[str, dict[str, Any]] = {}
+# Incrementar quando mudar o formato de `otimizacao` (ex.: pontuação no ranking).
+_LAB_OTIMIZACAO_CACHE_VER = 4
 
 
 def _parse_payload(raw: Any) -> Optional[dict[str, Any]]:
@@ -1162,11 +1166,327 @@ def _tipos_lab(mercado: Optional[str]) -> tuple[frozenset[str], Optional[str]]:
     return frozenset({"rua", "rodovia", "bitcoin"}), None
 
 
+def _iso_dt_or_none(v: Any) -> Optional[datetime]:
+    s = str(v or "").strip()
+    if not s:
+        return None
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except Exception:
+        return None
+
+
+def _pm_from_payload_tipo(payload: dict[str, Any], tipo: str, row: dict[str, Any]) -> Optional[float]:
+    try:
+        if tipo == "rua":
+            return float(_pm_mais_de_canonical_rua(payload))
+        if tipo == "bitcoin":
+            return float(payload.get("probabilidade_sobe") or payload.get("probabilidade_mais_de") or 0.5)
+        if tipo == "rodovia":
+            pm = _rodovia_pm_from_payload(payload, 0.0, 0)
+            return float(pm) if pm is not None else None
+    except Exception:
+        return None
+    return None
+
+
+def dataLoader(
+    rows_by_tipo: dict[str, list[dict[str, Any]]],
+    *,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+) -> dict[str, list[dict[str, Any]]]:
+    """Filtra histórico por intervalo de datas (round_opens_at)."""
+    dt_ini = _iso_dt_or_none(start_date)
+    dt_fim = _iso_dt_or_none(end_date)
+    out: dict[str, list[dict[str, Any]]] = {}
+    for tipo, rows in (rows_by_tipo or {}).items():
+        base = list(rows or [])
+        if dt_ini is None and dt_fim is None:
+            out[tipo] = base
+            continue
+        keep: list[dict[str, Any]] = []
+        for r in base:
+            dt = _iso_dt_or_none(r.get("round_opens_at"))
+            if dt is None:
+                continue
+            if dt_ini is not None and dt < dt_ini:
+                continue
+            if dt_fim is not None and dt > dt_fim:
+                continue
+            keep.append(r)
+        out[tipo] = keep
+    return out
+
+
+def generateCombinations(modo_rapido: bool = False) -> list[dict[str, float]]:
+    """
+    Gera grade combinatória FR × PT × Distância × Tempo.
+    PT=0 ou Dist=0 desativam esse filtro no runBacktest (útil quando P(Mais)≈0,5 em quase todas as linhas).
+    """
+    fr_vals = [0.8, 1.0, 1.2] if modo_rapido else [0.5, 0.8, 1.0, 1.2]
+    pt_vals = [0.0, 0.35, 0.5, 0.7] if modo_rapido else [0.0, 0.3, 0.5, 0.7]
+    dist_vals = [0.0, 10, 20] if modo_rapido else [0.0, 10, 20, 30]
+    tempo_vals = [50, 70] if modo_rapido else [30, 50, 70]
+    out: list[dict[str, float]] = []
+    for fr in fr_vals:
+        for pt in pt_vals:
+            for dist in dist_vals:
+                for tempo in tempo_vals:
+                    out.append({"fr": float(fr), "pt": float(pt), "dist": float(dist), "tempo": float(tempo)})
+    return out
+
+
+def _subset_por_tempo(rows: list[dict[str, Any]], tempo_pct: float) -> list[dict[str, Any]]:
+    """Interpreta 'tempo' como foco em rodadas mais recentes (ultimos X%)."""
+    if not rows:
+        return []
+    t = max(5.0, min(100.0, float(tempo_pct)))
+    n = max(1, int(round(len(rows) * (t / 100.0))))
+    return list(rows[:n])
+
+
+def _combo_float(combo: dict[str, Any], key: str, *, default: float) -> float:
+    """Lê float da grelha; 0.0 é válido (não usar «or default» que trata 0 como ausente)."""
+    if key in combo and combo[key] is not None:
+        return float(combo[key])
+    return float(default)
+
+
+def runBacktest(
+    rows: list[dict[str, Any]],
+    tipo: str,
+    combo: dict[str, float],
+) -> dict[str, Any]:
+    """
+    Executa um cenário e retorna métricas:
+    taxa_acerto, entradas, consistencia_win_streak, drawdown_erros.
+    """
+    sel = _subset_por_tempo(rows, _combo_float(combo, "tempo", default=50.0))
+    fr_lim = _combo_float(combo, "fr", default=1.0)
+    pt_lim = _combo_float(combo, "pt", default=0.5)
+    dist_lim = _combo_float(combo, "dist", default=20.0)
+
+    acertos = 0
+    entradas = 0
+    win_streak = 0
+    max_win_streak = 0
+    lose_streak = 0
+    max_lose_streak = 0
+
+    for row in sel:
+        p = _parse_payload(row.get("payload_json"))
+        if not p:
+            continue
+        ft = p.get("fatores_temporais") if isinstance(p.get("fatores_temporais"), dict) else {}
+        pm = _pm_from_payload_tipo(p, tipo, row)
+        if pm is None:
+            continue
+        pm = _clamp01(pm)
+        fr_obs = float(ft.get("fluxo_relativo") or 1.0)
+        # PT normalizado em [0..1]: convicção da probabilidade (distância do centro).
+        pt_obs = min(1.0, abs(pm - 0.5) * 2.0)
+        dist_obs = abs(pm - 0.5) * 100.0  # pontos percentuais de distância do centro
+        # Interpretação prática:
+        # - FR: só filtra quando estiver em extremo mínimo desejado.
+        # - PT/Distância: convicção mínima; limiar 0 = não aplicar esse filtro (lab com P≈50%).
+        if fr_obs < fr_lim:
+            continue
+        if pt_lim > 1e-12 and pt_obs + 1e-15 < pt_lim:
+            continue
+        if dist_lim > 1e-12 and dist_obs + 1e-15 < dist_lim:
+            continue
+
+        mid = row.get("opcao_mais_de_id")
+        aid = row.get("opcao_ate_id")
+        win = row.get("resultado_selection_id")
+        pred = _pred_binary(pm, mid, aid, False)
+        if pred is None or win is None:
+            continue
+        entradas += 1
+        ok = int(pred) == int(win)
+        if ok:
+            acertos += 1
+            win_streak += 1
+            lose_streak = 0
+        else:
+            lose_streak += 1
+            win_streak = 0
+        max_win_streak = max(max_win_streak, win_streak)
+        max_lose_streak = max(max_lose_streak, lose_streak)
+
+    taxa = round((100.0 * acertos / entradas), 2) if entradas else 0.0
+    return {
+        "acertos": acertos,
+        "entradas": entradas,
+        "taxa_acerto_pct": taxa,
+        "consistencia": max_win_streak,
+        "drawdown_erros": max_lose_streak,
+    }
+
+
+def pontuacao_estrategia_lab(
+    taxa_pct: float,
+    entradas: int,
+    consistencia: int,
+    drawdown_erros: int,
+    *,
+    entradas_ref_volume: int = 100,
+) -> dict[str, Any]:
+    """
+    Pontuação 0–100 para comparar configs no hub: combina taxa, volume de entradas,
+    consistência (streak de acertos) e penaliza sequências longas de erros.
+    Inclui fatores explicáveis para a UI (/simulacao).
+    """
+    t = max(0.0, min(100.0, float(taxa_pct)))
+    n = max(0, int(entradas))
+    c = max(0, int(consistencia))
+    d = max(0, int(drawdown_erros))
+    ref = max(20, int(entradas_ref_volume))
+    ratio_n = min(1.0, n / float(ref))
+    parte_taxa = round(0.62 * t, 1)
+    parte_volume = round(20.0 * (ratio_n ** 0.55), 1)
+    parte_cons = round(min(14.0, c * 2.8), 1)
+    pen_dd = round(min(22.0, d * 4.5), 1)
+    raw = parte_taxa + parte_volume + parte_cons - pen_dd
+    total = max(0.0, min(100.0, round(raw, 1)))
+    if total >= 76.0:
+        rotulo = "Forte"
+    elif total >= 58.0:
+        rotulo = "Razoável"
+    elif n <= 0:
+        rotulo = "Sem entradas"
+    else:
+        rotulo = "Fraca — rever filtros"
+
+    dicas: list[str] = []
+    if n <= 0:
+        dicas.append("Nenhuma entrada passou nos limiares FR/PT/Dist com este histórico — relaxe filtros ou use mais linhas.")
+    elif pen_dd >= 12.0:
+        dicas.append("Sequência máxima de erros alta: teste FR/PT mais permissivos ou janela «tempo» diferente.")
+    elif parte_volume < 7.0 and t < 55.0:
+        dicas.append("Poucas entradas na simulação: aumente o limite de linhas ou alargue datas para validar a config.")
+    elif t < 48.0:
+        dicas.append("Taxa abaixo do acaso (~50%): compare com o 2.º e 3.º do ranking e com o baseline de trials.")
+    else:
+        dicas.append("Comparar com baseline e com trials clássicos (RUA_INVERT etc.) antes de mudar produção.")
+
+    return {
+        "pontuacao": total,
+        "pontuacao_rotulo": rotulo,
+        "pontuacao_fatores": {
+            "taxa_bruta_pct": round(t, 2),
+            "peso_taxa_pts": parte_taxa,
+            "bonus_volume_pts": parte_volume,
+            "bonus_consistencia_pts": parte_cons,
+            "penalidade_sequencia_erros_pts": pen_dd,
+            "entradas_usadas": n,
+        },
+        "pontuacao_dica": dicas[0],
+    }
+
+
+def evaluatePerformance(combo: dict[str, float], met: dict[str, Any]) -> dict[str, Any]:
+    out = dict(combo)
+    out.update(met)
+    out["score_ranking"] = (
+        float(out.get("taxa_acerto_pct") or 0.0),
+        int(out.get("entradas") or 0),
+        int(out.get("consistencia") or 0),
+        -int(out.get("drawdown_erros") or 0),
+    )
+    score_block = pontuacao_estrategia_lab(
+        float(out.get("taxa_acerto_pct") or 0.0),
+        int(out.get("entradas") or 0),
+        int(out.get("consistencia") or 0),
+        int(out.get("drawdown_erros") or 0),
+    )
+    out["pontuacao"] = score_block["pontuacao"]
+    out["pontuacao_rotulo"] = score_block["pontuacao_rotulo"]
+    out["pontuacao_fatores"] = score_block["pontuacao_fatores"]
+    out["pontuacao_dica"] = score_block["pontuacao_dica"]
+    return out
+
+
+def rankResults(resultados: list[dict[str, Any]], min_entradas: int = 0) -> list[dict[str, Any]]:
+    base = [r for r in resultados if int(r.get("entradas") or 0) >= int(min_entradas)]
+    return sorted(
+        base,
+        key=lambda x: (
+            -float(x.get("taxa_acerto_pct") or 0.0),
+            -int(x.get("entradas") or 0),
+            -int(x.get("consistencia") or 0),
+            int(x.get("drawdown_erros") or 0),
+        ),
+    )
+
+
+def generateInsights(ranqueados: list[dict[str, Any]]) -> dict[str, Any]:
+    if not ranqueados:
+        return {"insights": [], "alertas": ["Sem resultados para gerar insights."]}
+
+    top = ranqueados[: min(15, len(ranqueados))]
+    def _avg(k: str, pred) -> float:
+        vals = [float(x.get("taxa_acerto_pct") or 0.0) for x in ranqueados if pred(float(x.get(k) or 0.0))]
+        return round(sum(vals) / len(vals), 2) if vals else 0.0
+
+    i1 = _avg("fr", lambda v: v >= 1.0) - _avg("fr", lambda v: v < 1.0)
+    i2 = _avg("pt", lambda v: v >= 0.5) - _avg("pt", lambda v: v < 0.5)
+    i3 = _avg("dist", lambda v: 15.0 <= v <= 25.0) - _avg("dist", lambda v: v < 15.0 or v > 25.0)
+    insights: list[str] = []
+    if i1 > 0.5:
+        insights.append(f"FR >= 1.0 melhora a taxa em ~{round(i1, 2)} pp.")
+    if i2 > 0.5:
+        insights.append(f"PT >= 0.5 melhora a taxa em ~{round(i2, 2)} pp.")
+    if i3 > 0.5:
+        insights.append(f"Distância ao limiar entre 15 e 25 tende a performar melhor (~{round(i3, 2)} pp).")
+    if not insights:
+        insights.append("Não houve padrão dominante forte; use mais histórico ou modo completo.")
+
+    alertas: list[str] = []
+    best = ranqueados[0]
+    if int(best.get("entradas") or 0) < 30:
+        alertas.append("Configuração líder com poucas entradas (<30): confiabilidade menor.")
+    if len(top) >= 5:
+        spread = float(top[0].get("taxa_acerto_pct") or 0.0) - float(top[-1].get("taxa_acerto_pct") or 0.0)
+        if spread > 15 and int(top[0].get("entradas") or 0) < 60:
+            alertas.append("Possível overfitting: diferença alta entre cenários com base pequena.")
+    return {"insights": insights, "alertas": alertas}
+
+
+def _cache_key_otimizacao(
+    *,
+    mercado: Optional[str],
+    limite_por_tipo: int,
+    start_date: Optional[str],
+    end_date: Optional[str],
+    modo_rapido: bool,
+    amostras: dict[str, int],
+) -> str:
+    sig = {
+        "mercado": mercado or "todos",
+        "lim": int(limite_por_tipo),
+        "ini": start_date or "",
+        "fim": end_date or "",
+        "rapido": bool(modo_rapido),
+        "amostras": amostras,
+        "cache_ver": _LAB_OTIMIZACAO_CACHE_VER,
+    }
+    return json.dumps(sig, sort_keys=True)
+
+
 async def executar_laboratorio(
     *,
     limite_por_tipo: int = 350,
     com_relatorio_ia: bool = True,
     mercado: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    modo_rapido: bool = False,
+    min_entradas: int = 8,
 ) -> dict[str, Any]:
     run_started = datetime.now(timezone.utc)
     execution_id = f"lab_{int(run_started.timestamp() * 1000)}"
@@ -1176,6 +1496,14 @@ async def executar_laboratorio(
     rows_rua = await db.listar_analises_resolvidas_lab("rua", lim) if "rua" in tipos else []
     rows_ro = await db.listar_analises_resolvidas_lab("rodovia", lim) if "rodovia" in tipos else []
     rows_bt = await db.listar_analises_resolvidas_lab("bitcoin", lim) if "bitcoin" in tipos else []
+    filtrados = dataLoader(
+        {"rua": rows_rua, "rodovia": rows_ro, "bitcoin": rows_bt},
+        start_date=start_date,
+        end_date=end_date,
+    )
+    rows_rua = filtrados.get("rua", [])
+    rows_ro = filtrados.get("rodovia", [])
+    rows_bt = filtrados.get("bitcoin", [])
 
     def _bd(rows: list[dict[str, Any]]) -> dict[str, Any]:
         c, n, t = _baseline_taxa(rows)
@@ -1272,6 +1600,78 @@ async def executar_laboratorio(
     if "bitcoin" in tipos:
         amostras["bitcoin"] = len(rows_bt)
 
+    # ── Motor novo de otimização combinatória (FR/PT/Distância/Tempo) ──────────
+    combos = generateCombinations(modo_rapido=bool(modo_rapido))
+    ck = _cache_key_otimizacao(
+        mercado=mercado_sel,
+        limite_por_tipo=lim,
+        start_date=start_date,
+        end_date=end_date,
+        modo_rapido=bool(modo_rapido),
+        amostras=amostras,
+    )
+    opt_cached = _OPT_CACHE.get(ck)
+    otimizacao: dict[str, Any]
+    now_ts = datetime.now(timezone.utc).timestamp()
+    if opt_cached and (now_ts - float(opt_cached.get("ts") or 0.0) <= _OPT_CACHE_TTL_SEC):
+        otimizacao = dict(opt_cached.get("payload") or {})
+        otimizacao["cache_hit"] = True
+    else:
+        por_tipo: dict[str, Any] = {}
+        min_ent = max(1, min(500, int(min_entradas)))
+        for tipo, rows_tipo in (("rua", rows_rua), ("rodovia", rows_ro), ("bitcoin", rows_bt)):
+            if tipo not in tipos:
+                continue
+            avaliados: list[dict[str, Any]] = []
+            for c in combos:
+                met = runBacktest(rows_tipo, tipo, c)
+                avaliados.append(evaluatePerformance(c, met))
+            rank_all = rankResults(avaliados, min_entradas=0)
+            rank = rankResults(avaliados, min_entradas=min_ent)
+            best = rank[0] if rank else None
+            max_ent = max((int(x.get("entradas") or 0) for x in avaliados), default=0)
+            aux = generateInsights(rank if rank else rank_all)
+            if best is None and rank_all:
+                aux.setdefault("alertas", [])
+                aux["alertas"].insert(
+                    0,
+                    f"Nenhuma configuração atingiu mínimo de entradas ({min_ent}). Exibindo apenas ranking bruto.",
+                )
+            if len(rows_tipo) > 0 and max_ent < min_ent:
+                aux.setdefault("alertas", [])
+                hint = (
+                    f"Foram carregadas {len(rows_tipo)} linhas do SQLite, mas com os limiares FR/PT/Dist atuais "
+                    f"a simulação gera no máximo {max_ent} entrada(s) por combinação. "
+                    "Reduza «Mín. entradas no ranking» ou use combinações com PT=0 e Dist=0 (sem filtro de convicção)."
+                )
+                if hint not in aux["alertas"]:
+                    aux["alertas"].append(hint)
+            por_tipo[tipo] = {
+                "melhor_configuracao": best,
+                "ranking_top10": (rank if rank else rank_all)[:10],
+                "insights": aux.get("insights") or [],
+                "alertas": aux.get("alertas") or [],
+                "n_combinacoes": len(combos),
+                "min_entradas_ranking": min_ent,
+                "linhas_historico_resolvidas": len(rows_tipo),
+                "max_entradas_qualquer_combo": max_ent,
+            }
+        otimizacao = {
+            "modo": "otimizacao_automatica_indicadores",
+            "filtros": {
+                "mercado": mercado_sel or "todos",
+                "limite_por_tipo": lim,
+                "start_date": start_date,
+                "end_date": end_date,
+                "modo_rapido": bool(modo_rapido),
+                "min_entradas": min_ent,
+            },
+            "cache_hit": False,
+            "combinacoes_totais": len(combos),
+            "por_tipo": por_tipo,
+        }
+        _OPT_CACHE[ck] = {"ts": now_ts, "payload": dict(otimizacao)}
+
     aviso_base = (
         "Esta simulação não altera a produção. Apenas parâmetros existentes no config.py/.env "
         "são testados aqui. Parâmetros que exigem nova geração de análise (ex.: RUA_BLEND_* e HUB_DROPOUT_*) "
@@ -1280,6 +1680,11 @@ async def executar_laboratorio(
     )
     if mercado_sel:
         aviso_base += f" Mercado selecionado: {mercado_sel.upper()} (só este tipo)."
+    if start_date or end_date:
+        aviso_base += (
+            " Filtro de datas ativo: "
+            f"{start_date or '...'} até {end_date or '...'}."
+        )
 
     out: dict[str, Any] = {
         "ok": True,
@@ -1300,7 +1705,10 @@ async def executar_laboratorio(
                 "Rodovia = RODOVIA_MARGE_LIMIAR_EXTREMO + RODOVIA_INVERTER_PARAMETROS. "
                 "As faixas de contexto agrupam o histórico para facilitar a leitura."
             ),
-            "rua": {"chaves": ["RUA_INVERT"], "combo": "invert × (margem fixa 0 no offline)"},
+            "rua": {
+                "chaves": ["RUA_INVERT"],
+                "combo": "FR × PT × Dist × Tempo — PT=0 e Dist=0 desativam filtro de convicção (útil com P≈50%).",
+            },
             "bitcoin": {
                 "chaves": ["BITCOIN_NEUTRAL_MARGIN", "BITCOIN_INVERTER_SINAL"],
                 "margens": list(SIMULACAO_LAB_BITCOIN_MARGEM_CANDIDATOS),
@@ -1321,6 +1729,7 @@ async def executar_laboratorio(
         "faixas_por_tipo": faixas_por_tipo,
         "insights_correlacao": insights_corr,
         "varredura_indicadores": varredura_indicadores,
+        "otimizacao": otimizacao,
     }
     out["sugestoes_parametros"] = _sugestoes_parametros_melhorias(baseline, resultados)
 

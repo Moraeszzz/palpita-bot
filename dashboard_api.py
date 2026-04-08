@@ -23,6 +23,8 @@ Endpoints:
   GET  /                    — redireciona para /eventos
   GET  /eventos | /dados | /configuracoes | /simulacao — hub (cartões / banco / config / laboratório offline)
   POST /api/simulacao/lab/executar — simula hiperparâmetros no histórico + relatório IA (não altera produção)
+  GET  /api/prediction-optimizer/resumo — métricas de análise resolvida (só leitura)
+  POST /api/prediction-optimizer/executar — ciclo completo: agregados, hub, pesos hub:*, lab opcional
   GET|POST /api/hub/*       — eventos Rua / Bitcoin / Rodovia (banco vetorial); POST …/configuracoes/verificar-consistencia
   GET  /api/hub/palpita/snapshot — mercados + orderbook (API pública Palpita)
   GET  /api/hub/resultados/rodadas — histórico SQLite (rodadas RESOLVED gravadas pelo watcher)
@@ -68,6 +70,7 @@ import market_collector as market_collector
 import palpita_resultados_watcher as palpita_resultados_watcher
 import watch_valuefinal_event as valuefinal_daemon
 import simulation_lab as sim_lab
+import prediction_optimizer as pred_optimizer
 from market_allowlist import get_allowed_market_ids, get_blocked_market_ids
 from hub_routes import router as hub_router
 import local_ai_server
@@ -565,6 +568,11 @@ async def delete_config_credenciais():
 async def simulacao_lab_executar(
     limite_por_tipo: int = 350,
     mercado: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    modo_rapido: bool = False,
+    relatorio_ia: bool = False,
+    min_entradas: int = 8,
 ):
     """
     Laboratório OFFLINE: testa combinações de parâmetros (estilo .env) sobre histórico resolvido.
@@ -578,8 +586,53 @@ async def simulacao_lab_executar(
     m = (mercado or "").strip() or None
     return await sim_lab.executar_laboratorio(
         limite_por_tipo=lim,
-        com_relatorio_ia=True,
+        com_relatorio_ia=bool(relatorio_ia),
         mercado=m,
+        start_date=(start_date or "").strip() or None,
+        end_date=(end_date or "").strip() or None,
+        modo_rapido=bool(modo_rapido),
+        min_entradas=max(1, min(500, int(min_entradas or 8))),
+    )
+
+
+@app.get("/api/prediction-optimizer/resumo")
+async def prediction_optimizer_resumo():
+    """
+    Lê histórico de análises resolvidas (CERTO/ERRADO) e devolve taxas por mercado,
+    melhor chave de estratégia (payload) e indicadores mais frequentes em acertos — sem gravar nada.
+    """
+    return await pred_optimizer.resumo_leitura_rapida()
+
+
+@app.post("/api/prediction-optimizer/executar")
+async def prediction_optimizer_executar(
+    limite_por_tipo: int = 400,
+    min_amostras_estrategia: int = 5,
+    aplicar_hub_preferencia: bool = True,
+    aplicar_pesos_hub: bool = True,
+    persistir_dimensoes: bool = True,
+    sincronizar_learning_opt: bool = True,
+    rodar_backtest_lab: bool = True,
+    lab_modo_rapido: bool = True,
+):
+    """
+    Otimização adaptativa: persiste `optimizer_dimensao_stats`, chaves `opt_analise|*` em
+    `learning_grupo_stats`, atualiza `hub_preferencia_estrategia` e pesos `hub:{mercado}:*`
+    em `pesos_estrategias`. Opcionalmente executa o laboratório offline (mesmo motor do /simulacao/lab).
+
+    `historico_predicoes_tipo` continua exclusivo de operações (operacao_id); métricas de análise
+    estão nas tabelas *_analise_previsao e optimizer_dimensao_stats.
+    """
+    lim = max(50, min(2000, int(limite_por_tipo)))
+    return await pred_optimizer.executar_ciclo_otimizacao(
+        limite_por_tipo=lim,
+        min_amostras_estrategia=max(3, min(50, int(min_amostras_estrategia))),
+        aplicar_hub_preferencia=bool(aplicar_hub_preferencia),
+        aplicar_pesos_hub=bool(aplicar_pesos_hub),
+        persistir_dimensoes=bool(persistir_dimensoes),
+        sincronizar_learning_opt=bool(sincronizar_learning_opt),
+        rodar_backtest_lab=bool(rodar_backtest_lab),
+        lab_modo_rapido=bool(lab_modo_rapido),
     )
 
 
